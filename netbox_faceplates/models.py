@@ -28,7 +28,18 @@ def layout_image_path(instance, filename):
 
 
 class FaceplateLayout(NetBoxModel):
-    # Exactly one of these two is set (see the check constraint below).
+    # A layout belongs to a device type or to one device. A template belongs to
+    # neither: it has a name instead, and is copied into a device type's own
+    # layout when applied (see templates.py). Exactly one of the three is set.
+    name = models.CharField(
+        verbose_name=_('template name'), max_length=100, blank=True,
+        help_text=_('Templates only, e.g. "48 copper + 4 SFP". Applied by copying it to a device type.'),
+    )
+    reference_type = models.ForeignKey(
+        to='dcim.DeviceType', on_delete=models.SET_NULL, related_name='+', blank=True, null=True,
+        verbose_name=_('reference device type'),
+        help_text=_("Templates only: whose ports and picture the editor shows while editing the template."),
+    )
     device_type = models.ForeignKey(
         to='dcim.DeviceType', on_delete=models.CASCADE, related_name='+', blank=True, null=True,
         verbose_name=_('device type'), help_text=_('Layout for every device of this type'),
@@ -100,9 +111,10 @@ class FaceplateLayout(NetBoxModel):
         constraints = (
             models.CheckConstraint(
                 condition=Q(device_type__isnull=False, device__isnull=True)
-                | Q(device_type__isnull=True, device__isnull=False),
+                | Q(device_type__isnull=True, device__isnull=False)
+                | (Q(device_type__isnull=True, device__isnull=True) & ~Q(name='')),
                 name='netbox_faceplates_layout_one_owner',
-                violation_error_message=_('Choose either a device type or a device.'),
+                violation_error_message=_('Choose a device type or a device, or give a template name.'),
             ),
             models.UniqueConstraint(
                 fields=('device_type', 'face'), condition=Q(device_type__isnull=False),
@@ -117,7 +129,7 @@ class FaceplateLayout(NetBoxModel):
         )
 
     def __str__(self):
-        return f'{self.owner} ({self.get_face_display().lower()})'
+        return f'{self.owner or self.name} ({self.get_face_display().lower()})'
 
     def get_absolute_url(self):
         return reverse('plugins:netbox_faceplates:faceplatelayout', args=[self.pk])
@@ -127,14 +139,25 @@ class FaceplateLayout(NetBoxModel):
         return self.device or self.device_type
 
     @property
+    def is_template(self):
+        return not self.device_type_id and not self.device_id
+
+    @property
     def device_type_for_images(self):
-        """The device type whose picture and size this layout uses."""
-        return self.device.device_type if self.device_id else self.device_type
+        """The device type whose ports, picture and size this layout uses (a template's reference type)."""
+        if self.device_id:
+            return self.device.device_type
+        return self.device_type or self.reference_type
 
     def clean(self):
         super().clean()
-        if bool(self.device_type_id) == bool(self.device_id):
-            raise ValidationError(_('Choose either a device type or a device.'))
+        owners = bool(self.device_type_id) + bool(self.device_id)
+        if owners > 1 or (owners == 0 and not self.name):
+            raise ValidationError(_('Choose a device type or a device, or give a template name.'))
+        if owners and self.name:
+            raise ValidationError({'name': _('Only templates have a name; clear the device type and device.')})
+        if self.is_template and self.mode == ModeChoices.MANUAL and not self.reference_type_id:
+            raise ValidationError({'reference_type': _('A manual template needs a reference device type to edit.')})
 
 
 class PortPlacement(models.Model):

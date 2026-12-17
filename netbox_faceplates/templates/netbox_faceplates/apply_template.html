@@ -1,0 +1,36 @@
+{% extends 'generic/_base.html' %}
+{% load i18n %}
+
+{% block title %}{% blocktrans with type=object face=face_name %}Apply a template to {{ type }} ({{ face }}){% endblocktrans %}{% endblock %}
+
+{% block content %}
+  <div class="row">
+    <div class="col col-12 col-lg-8 offset-lg-2">
+      <div class="card">
+        <h2 class="card-header">{% trans "Template" %}</h2>
+        <div class="card-body">
+          {% if templates %}
+            <form method="post">
+              {% csrf_token %}
+              <p class="text-muted">{% trans "The template is copied into this device type's own layout, which you can then change for this type alone. Ports the template doesn't place are listed under the faceplate." %}</p>
+              <select name="template" class="form-select mb-3" required>
+                {% for t in templates %}
+                  <option value="{{ t.pk }}">{{ t.name }} · {{ t.get_mode_display }}{% if t.reference_type %} · {% blocktrans with ref=t.reference_type %}from {{ ref }}{% endblocktrans %}{% endif %}</option>
+                {% endfor %}
+              </select>
+              {% if existing %}
+                <div class="alert alert-warning">{% trans "This device type already has a layout for this face. Applying replaces it." %}</div>
+              {% endif %}
+              <div class="text-end">
+                <a href="{{ return_url }}" class="btn btn-outline-secondary">{% trans "Cancel" %}</a>
+                <button type="submit" class="btn btn-primary">{% trans "Apply" %}</button>
+              </div>
+            </form>
+          {% else %}
+            <p class="mb-0">{% blocktrans with face=face_name|lower %}No templates for the {{ face }} yet. Open a layout and use <strong>Save as template</strong> to make one.{% endblocktrans %}</p>
+          {% endif %}
+        </div>
+      </div>
+    </div>
+  </div>
+{% endblock %}

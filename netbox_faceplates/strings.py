@@ -21,6 +21,7 @@ TEXTS = (
     gettext_noop('Close'),
     gettext_noop('Reset zoom'),
     gettext_noop('Connect cable'),
+    gettext_noop('via cable'),
     gettext_noop('Connect {count} ports'),
     # Editor
     gettext_noop('{placed} of {total} placed'),

@@ -9,6 +9,20 @@
       <i class="mdi mdi-vector-square-edit"></i> {% trans "Open editor" %}
     </a>
   {% endif %}
+  {% if not object.is_template and perms.netbox_faceplates.add_faceplatelayout %}
+    {# Copy this layout into a named template, to apply to other device types. #}
+    <div class="dropdown">
+      <button type="button" class="btn btn-outline-primary" data-bs-toggle="dropdown" data-bs-auto-close="outside" aria-expanded="false">
+        <i class="mdi mdi-content-save-outline"></i> {% trans "Save as template" %}
+      </button>
+      <form method="post" action="{% url 'plugins:netbox_faceplates:save_as_template' pk=object.pk %}" class="dropdown-menu dropdown-menu-end p-3" style="min-width: 18rem">
+        {% csrf_token %}
+        <label class="form-label" for="nbf-template-name">{% trans "Template name" %}</label>
+        <input type="text" class="form-control mb-2" id="nbf-template-name" name="name" maxlength="100" required placeholder="{% trans "e.g. 24 copper + 2 SFP" %}">
+        <button type="submit" class="btn btn-primary w-100">{% trans "Save" %}</button>
+      </form>
+    </div>
+  {% endif %}
 {% endblock %}
 
 {% block content %}
@@ -18,8 +32,13 @@
       <div class="card">
         <h2 class="card-header">{% trans "Layout" %}</h2>
         <table class="table table-hover attr-table">
-          <tr><th scope="row">{% trans "Device type" %}</th><td>{{ object.device_type|linkify|placeholder }}</td></tr>
-          <tr><th scope="row">{% trans "Device" %}</th><td>{{ object.device|linkify|placeholder }}</td></tr>
+          {% if object.is_template %}
+            <tr><th scope="row">{% trans "Template" %}</th><td>{{ object.name }}</td></tr>
+            <tr><th scope="row">{% trans "Reference device type" %}</th><td>{{ object.reference_type|linkify|placeholder }}</td></tr>
+          {% else %}
+            <tr><th scope="row">{% trans "Device type" %}</th><td>{{ object.device_type|linkify|placeholder }}</td></tr>
+            <tr><th scope="row">{% trans "Device" %}</th><td>{{ object.device|linkify|placeholder }}</td></tr>
+          {% endif %}
           <tr><th scope="row">{% trans "Face" %}</th><td>{{ object.get_face_display }}</td></tr>
           <tr><th scope="row">{% trans "Mode" %}</th><td>{{ object.get_mode_display }}</td></tr>
           {% if object.mode == 'manual' %}

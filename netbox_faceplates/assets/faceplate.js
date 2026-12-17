@@ -64,6 +64,18 @@
     return { connected: t('Connected'), planned: t('Planned cable'), free: t('Not connected') }[card.status];
   }
 
+  // "Interface · 1000BASE-T · via cable #9": the cable (linked) only when there is one.
+  function typeLine(card) {
+    var line = el('div', { class: 'small text-muted mb-2', text: card.kind + (card.type ? ' · ' + card.type : '') });
+    if (card.cable) {
+      var cableText = card.cable.url ? t('via cable') + ' ' : '';
+      line.appendChild(document.createTextNode(' · ' + cableText));
+      line.appendChild(card.cable.url ? el('a', { href: card.cable.url, text: card.cable.text })
+        : document.createTextNode(card.cable.text));
+    }
+    return line;
+  }
+
   function buildCard(card) {
     var badgeClass = card.disabled ? 'disabled' : card.status;
     var rows = el('dl');
@@ -80,8 +92,8 @@
       card.trace_url && !(card.kind_key === 'interface' && card.status === 'free') ? el('a', { class: 'btn btn-sm btn-primary', href: card.trace_url }, [
         el('i', { class: 'mdi mdi-transit-connection-variant' }), document.createTextNode(' ' + t('Trace'))
       ]) : null,
-      connectable(card) ? el('a', { class: 'btn btn-sm btn-success', href: connectUrl(card.model, [card.pk]) }, [
-        el('i', { class: 'mdi mdi-ethernet-cable' }), document.createTextNode(' ' + t('Connect cable'))
+      connectable(card) ? el('a', { class: 'btn btn-sm btn-success nbf-connect', href: connectUrl(card.model, [card.pk]) }, [
+        el('i', { class: 'mdi mdi-ethernet-cable' }), el('span', { text: ' ' + t('Connect cable') })
       ]) : null,
       card.url ? el('a', { class: 'btn btn-sm', href: card.url, text: t('Open') }) : null
     ]);
@@ -92,7 +104,7 @@
         close
       ]),
       el('div', { class: 'card-body' }, [
-        el('div', { class: 'small text-muted mb-2', text: card.kind + (card.type ? ' · ' + card.type : '') }),
+        typeLine(card),
         card.rows.length ? rows : null,
         buttons
       ])
@@ -124,6 +136,7 @@
       if (!built.has(port)) built.set(port, buildCard(card));
       box.replaceChildren.apply(box, built.get(port));
     }
+    updateConnect(box, card);
     box.classList.remove('d-none');
     // Just below the mouse pointer (below the port when opened from the keyboard),
     // kept inside the faceplate's width.
@@ -152,10 +165,23 @@
     if (!connectButton) return;
     connectButton.classList.toggle('d-none', !picks.length);
     if (picks.length) {
-      connectButton.querySelector('span').textContent = t('Connect {count} ports', { count: picks.length });
+      connectButton.querySelector('span').textContent = picks.length > 1
+        ? t('Connect {count} ports', { count: picks.length }) : t('Connect cable');
       connectButton.href = connectUrl(picks[0].card.model, picks.map(function (p) { return p.card.pk; }));
     }
   }
+  // The card's Connect button: this port alone, or together with the picked ports
+  // ("Connect 3 ports") while some are picked.
+  function updateConnect(box, card) {
+    var button = box.querySelector('.nbf-connect');
+    if (!button) return;
+    var pks = picks.filter(function (p) { return p.card.model === card.model; }).map(function (p) { return p.card.pk; });
+    if (pks.indexOf(card.pk) < 0) pks.push(card.pk);
+    button.href = connectUrl(card.model, pks);
+    button.querySelector('span').textContent = ' ' + (pks.length > 1 ? t('Connect {count} ports', { count: pks.length })
+      : t('Connect cable'));
+  }
+
   function togglePick(port) {
     var card = cardOf(port);
     if (!connectable(card)) return;

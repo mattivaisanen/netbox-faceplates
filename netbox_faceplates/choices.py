@@ -50,12 +50,14 @@ class LabelSideChoices(ChoiceSet):
     TOP = 'top'
     RIGHT = 'right'
     BOTTOM = 'bottom'
+    OUTSIDE = 'outside'
 
     CHOICES = (
         (LEFT, _('Left')),
         (TOP, _('Above')),
         (RIGHT, _('Right')),
         (BOTTOM, _('Below')),
+        (OUTSIDE, _('Top row above, bottom row below')),
     )
 
 

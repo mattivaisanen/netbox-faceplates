@@ -39,7 +39,7 @@ GROUP_GAP = 14  # extra space between groups inside a block
 BLOCK_GAP = 30  # space between blocks
 EDGE = 16  # space between the ears and the first or last port
 MARGIN_Y = 10  # space above and below the ports
-LABEL_GAP = 4  # space between a port and its number
+LABEL_GAP = 3  # space between a port and its number
 LABEL_DIGIT = 0.62  # width of one digit, as a share of the font size
 MAX_SPREAD = 2  # when spreading, a column gap grows by at most this many port widths
 EMPTY_BAY = (120, 60)  # size of an empty module bay plate
@@ -117,7 +117,8 @@ def _unit(shape, settings, count=1):
     """
     ports = max(1, settings.adapter_ports or 1)
     gap_x, gap_y = shape.gap_x, shape.gap_y if ports == 1 else max(shape.gap_y, ADAPTER_GAP_Y)
-    sides = set(number_sides(settings.label_side, ports)) - {None}
+    outside = settings.label_side == 'outside'
+    sides = {'top', 'bottom'} if outside else set(number_sides(settings.label_side, ports)) - {None}
     highest = max(count, settings.expected_ports or 0)
     highest = math.ceil(highest / ports)  # adapters are numbered, not their ports
     size = settings.label_size or 9
@@ -126,8 +127,11 @@ def _unit(shape, settings, count=1):
     room = tuple(across if s in sides and s in ('left', 'right') else down if s in sides else 0
                  for s in ('left', 'top', 'right', 'bottom'))
     # Numbers sit in the gaps between ports, so they never run into the next one.
+    # "Outside" numbers sit only above the top row and below the bottom row: the
+    # room is at the block's edges, not between rows.
     gap_x += room[0] + room[2]
-    gap_y += room[1] + room[3]
+    if not outside:
+        gap_y += room[1] + room[3]
     return Unit(shape.width, shape.height * ports, gap_x, gap_y, ports=ports, room=room)
 
 
@@ -229,15 +233,18 @@ def _layout_blocks(items, settings, max_width, max_height, spread=False):
     tried = [sizes_at(step) for step in range(steps)]
     sizes = next((c for c in tried if scale_of(c) >= 1.0), None) or max(tried, key=scale_of)
 
-    # Share spare width out between all column and block gaps (spread).
+    # Share spare width out between all column and block gaps (spread). A layout
+    # shrunk to fit the height (a 1U panel) is spread over the width it has at that
+    # size, so it still fills the panel once shrunk.
     extra = 0
-    if spread and scale_of(sizes) >= 1.0:
+    if spread:
         total = sum(c[2] for c in sizes) + BLOCK_GAP * (len(sizes) - 1)
+        room = max_width / scale_of(sizes)
         gaps = sum(math.ceil(math.ceil(len(ix) / c[0].ports) / c[1]) - 1 for (_k, ix), c in zip(blocks, sizes))
         gaps += len(sizes) - 1
-        if gaps:
+        if gaps and room > total:
             limit = MAX_SPREAD * min(c[0].width for c in sizes)
-            extra = min((max_width - total) / gaps, limit)
+            extra = min((room - total) / gaps, limit)
 
     rects, x, tallest = {}, 0, max(c[3] for c in sizes)
     for (_key, indexes), (unit, rows, _w, _h) in zip(blocks, sizes):

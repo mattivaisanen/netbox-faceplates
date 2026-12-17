@@ -10,9 +10,11 @@
 
 /* Ports on the tab: pointer, a ring on hover and keyboard focus. */
 .nbf-port { cursor: pointer; outline: none; }
-.nbf-ring { stroke: none; pointer-events: none; }
-.nbf-port:hover > .nbf-ring, .nbf-port:focus-visible > .nbf-ring, .nbf-port.nbf-active > .nbf-ring {
-  stroke: var(--tblr-primary, #1c64b8); stroke-width: 2.5;
+.nbf-member { margin: .25rem 0; }
+.nbf-face-wrap + .nbf-face-wrap .nbf-member { margin-top: .75rem; }
+.nbf-port:hover .nbf-fill, .nbf-port:focus-visible .nbf-fill, .nbf-port.nbf-active .nbf-fill {
+  /* Hover: the connector's own opening (or outline) is traced in the theme colour. */
+  stroke: var(--tblr-primary, #1c64b8); stroke-width: 2.5px; vector-effect: non-scaling-stroke;
 }
 
 .nbf-stage > .nbf-hovercard {
@@ -104,4 +106,5 @@
 .nbf-num-bottom { top: 100%; left: 50%; transform: translateX(-50%); }
 
 /* Ports picked for one cable (Ctrl-click or Select multiple) */
-.nbf-port.nbf-picked { filter: drop-shadow(0 0 1.5px #f59f00) drop-shadow(0 0 1.5px #f59f00); }
+/* Picked for one cable end: the opening filled orange (deeper than the amber of a planned cable), as a plug fills it green. */
+.nbf-port.nbf-picked .nbf-fill { fill: #fd7e14 !important; fill-opacity: .9 !important; stroke: #a84a00; }

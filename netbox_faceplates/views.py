@@ -1,7 +1,5 @@
 from django.contrib import messages
 from django.core.exceptions import PermissionDenied
-from django.core.files.base import ContentFile
-from django.db import transaction
 from django.http import Http404, HttpResponse
 from django.middleware.csrf import get_token
 from django.shortcuts import get_object_or_404, redirect
@@ -15,10 +13,10 @@ from dcim.models import Device, DeviceType
 from netbox.views import generic
 from utilities.views import ConditionalLoginRequiredMixin, ViewTab, register_model_view
 
-from . import autolayout, connectors, filtersets, forms, layouts, render, tables
+from . import autolayout, connectors, filtersets, forms, layouts, render, tables, templates
 from .choices import FaceChoices, ModeChoices, PortKindChoices
 from .connectors import FACE_WIDTH
-from .models import FaceplateLayout, PortPlacement
+from .models import FaceplateLayout
 from .ports import CONNECTED, FREE, PLANNED
 
 # Shapes drawn as fibre adapters, whose body colour shows the polish.
@@ -26,6 +24,7 @@ FIBRE_SHAPES = ('lc', 'sc', 'mpo')
 
 CHANGE_PERM = 'netbox_faceplates.change_faceplatelayout'
 ADD_PERM = 'netbox_faceplates.add_faceplatelayout'
+DELETE_PERM = 'netbox_faceplates.delete_faceplatelayout'
 
 
 def _face_context(face, request, owner_field, owner):
@@ -52,6 +51,9 @@ def _face_context(face, request, owner_field, owner):
         'can_change': layout is not None and request.user.has_perm(CHANGE_PERM, layout),
         'editor_url': reverse('plugins:netbox_faceplates:faceplatelayout_editor', args=[layout.pk])
         if layout is not None and layout.mode == ModeChoices.MANUAL else None,
+        # Device types can start from a template (copied into the type's own layout).
+        'apply_template_url': reverse('plugins:netbox_faceplates:apply_template', args=[owner.pk, face.face])
+        if owner_field == 'device_type' and request.user.has_perm(ADD_PERM) else None,
     }
 
 
@@ -92,13 +94,25 @@ class DeviceFaceplateTab(ViewTab):
         return super().render(instance)
 
 
-def device_card_context(request, device, faces):
-    """Context of the faceplate card (inc/faceplate_card.html) for these faces of a device."""
-    faces = [
-        _face_context(layouts.build_face(face, device=device, user=request.user), request, 'device', device)
-        for face in faces
-    ]
+def device_card_context(request, device, faces, members=None):
+    """
+    Context of the faceplate card (inc/faceplate_card.html) for these faces of
+    a device. With `members` (virtual chassis members), the card shows that
+    face of every member that has one, one under the other, each with its name.
+    """
+    if members:
+        faces = [
+            dict(_face_context(layouts.build_face(face, device=m, user=request.user), request, 'device', m),
+                 title=m.name or str(m))
+            for m in members for face in faces if face in layouts.faces_with_faceplate(m)
+        ]
+    else:
+        faces = [
+            _face_context(layouts.build_face(face, device=device, user=request.user), request, 'device', device)
+            for face in faces
+        ]
     return {
+        'stacked': bool(members),
         'faces': faces,
         'cards': [f['cards'] for f in faces],
         # The type's layouts can be copied into a device override.
@@ -148,28 +162,12 @@ class DeviceOverrideView(ConditionalLoginRequiredMixin, View):
             messages.info(request, _('This device already has its own layout for this face.'))
             return redirect(reverse('dcim:device_faceplate', args=[pk]))
         source = FaceplateLayout.objects.filter(device_type=device.device_type, face=face).first()
-        with transaction.atomic():
+        if source is not None:
+            layout = templates.copy_layout(source, device=device)
+        else:
             layout = FaceplateLayout(device=device, face=face)
-            if source is not None:
-                copied = ('mode', 'rows', 'flow', 'group_size', 'adapter_ports', 'expected_ports', 'numbering_start',
-                          'editor_blocks', 'mirror_rows', 'label_side', 'label_size',
-                          'port_kinds', 'description')
-                for name in copied:
-                    setattr(layout, name, getattr(source, name))
-                if source.image:
-                    # A copy of the file, so deleting one layout never removes the other's picture.
-                    source.image.open('rb')
-                    layout.image.save(source.image.name.rsplit('/', 1)[-1], ContentFile(source.image.read()),
-                                      save=False)
-                    source.image.close()
             layout.full_clean()
             layout.save()
-            if source is not None:
-                PortPlacement.objects.bulk_create(
-                    PortPlacement(layout=layout, kind=p.kind, name=p.name, x=p.x, y=p.y, width=p.width,
-                                  height=p.height, label_side=p.label_side)
-                    for p in source.placements.all()
-                )
         messages.success(request, _('This device now has its own {face} layout.').format(face=face))
         if layout.mode == ModeChoices.MANUAL:
             return redirect(reverse('plugins:netbox_faceplates:faceplatelayout_editor', args=[layout.pk]))
@@ -191,6 +189,73 @@ class FaceplateSVGView(ConditionalLoginRequiredMixin, View):
 
 
 #
+# Templates
+#
+
+class SaveAsTemplateView(ConditionalLoginRequiredMixin, View):
+    """Copies a layout into a new template, named by the user."""
+
+    def post(self, request, pk):
+        source = get_object_or_404(FaceplateLayout.objects.restrict(request.user, 'view'), pk=pk)
+        if not request.user.has_perm(ADD_PERM):
+            raise PermissionDenied()
+        name = request.POST.get('name', '').strip()[:100]
+        if not name:
+            messages.error(request, _('Give the template a name.'))
+            return redirect(source.get_absolute_url())
+        template = templates.copy_layout(source, name=name, reference_type=source.device_type_for_images)
+        messages.success(request, _('Saved as template "{name}".').format(name=name))
+        return redirect(template.get_absolute_url())
+
+
+class ApplyTemplateView(ConditionalLoginRequiredMixin, View):
+    """Picks a template for one face of a device type and copies it into the type's layout."""
+    template_name = 'netbox_faceplates/apply_template.html'
+
+    def _context(self, request, device_type, face):
+        return {
+            'object': device_type,
+            'face': face,
+            'face_name': dict(FaceChoices.CHOICES)[face],
+            'templates': FaceplateLayout.objects.restrict(request.user, 'view').filter(
+                device_type__isnull=True, device__isnull=True, face=face,
+            ).select_related('reference_type').order_by('name'),
+            'existing': FaceplateLayout.objects.filter(device_type=device_type, face=face).first(),
+            'return_url': reverse('dcim:devicetype_faceplate', args=[device_type.pk]),
+        }
+
+    def _get_type(self, request, pk, face):
+        if face not in FaceChoices.values():
+            raise Http404()
+        if not request.user.has_perm(ADD_PERM):
+            raise PermissionDenied()
+        return get_object_or_404(DeviceType.objects.restrict(request.user, 'view'), pk=pk)
+
+    def get(self, request, pk, face):
+        from django.shortcuts import render as render_page
+
+        device_type = self._get_type(request, pk, face)
+        return render_page(request, self.template_name, self._context(request, device_type, face))
+
+    def post(self, request, pk, face):
+        device_type = self._get_type(request, pk, face)
+        context = self._context(request, device_type, face)
+        template = get_object_or_404(context['templates'], pk=request.POST.get('template'))
+        if context['existing'] is not None and not request.user.has_perm(DELETE_PERM, context['existing']):
+            raise PermissionDenied()
+        layout = templates.apply_template(template, device_type)
+        # How well it fits: ports of the type the template doesn't place are listed under the faceplate.
+        drawing = layouts.build_face(face, device_type=device_type, layout=layout, details=False)
+        placed = len([item for item, _rect in drawing.placed if item.kind != PortKindChoices.MODULEBAY])
+        missing = len(drawing.unplaced)
+        message = _('Applied "{name}": {placed} ports placed.').format(name=template.name, placed=placed)
+        if missing:
+            message += ' ' + _('{count} not placed, listed under the faceplate.').format(count=missing)
+        messages.success(request, message)
+        return redirect(context['return_url'])
+
+
+#
 # Layouts
 #
 
@@ -208,9 +273,11 @@ class FaceplateLayoutView(generic.ObjectView):
 
     def get_extra_context(self, request, instance):
         face = layouts.build_face(
-            instance.face, device=instance.device, device_type=instance.device_type, layout=instance,
+            instance.face, device=instance.device, device_type=instance.device_type_for_images, layout=instance,
             user=request.user,
-        )
+        ) if instance.device_type_for_images else None
+        if face is None:  # a template with no reference device type: nothing to draw
+            return {'svg': '', 'placed_count': 0, 'unplaced': []}
         return {
             'svg': mark_safe(render.render(face)),
             'placed_count': len(face.placed),
@@ -255,7 +322,9 @@ class FaceplateLayoutEditorView(generic.ObjectView):
 
     def get_extra_context(self, request, instance):
         device_type = instance.device_type_for_images
-        face = layouts.build_face(instance.face, device=instance.device, device_type=instance.device_type,
+        if device_type is None:
+            raise Http404()  # a template needs a reference device type to be edited
+        face = layouts.build_face(instance.face, device=instance.device, device_type=device_type,
                                   layout=instance, user=request.user, details=False)
         items = [item for item, _rect in face.placed] + face.unplaced
         # An auto layout of the same ports, offered as a starting point.

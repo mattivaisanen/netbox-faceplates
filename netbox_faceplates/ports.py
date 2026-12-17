@@ -69,6 +69,8 @@ class PortInfo:
     url: str = ''
     trace_url: str = ''
     rows: list = field(default_factory=list)
+    # The cable in the port, for the card's type line ("via cable #9"): {'text', 'url'}, or None.
+    cable: dict = None
     # Name used to match a device type's manual layout, when it differs from the
     # port's own name (a virtual chassis member's "Gi2/0/1" matches "Gi1/0/1").
     key: str = ''
@@ -103,6 +105,7 @@ class PortInfo:
             'url': self.url,
             'trace_url': self.trace_url,
             'rows': self.rows,
+            'cable': self.cable,
             'pk': self.pk,
             'model': self.model,
         }
@@ -186,6 +189,15 @@ def _both_ends(kind, port):
     return [(_('Far end'), port.link_peers)]
 
 
+def _cable_of(port, user):
+    """The card's cable mention: the cable (its label or number, linked), or "marked as connected"."""
+    if port.cable is not None:
+        return _link(port.cable, user)
+    if getattr(port, 'mark_connected', False):
+        return {'text': _('marked as connected'), 'url': ''}
+    return None
+
+
 def _card_rows(kind, port, user):
     """Label/value rows of a port's hover card. Empty values are left out."""
     rows = []
@@ -206,11 +218,6 @@ def _card_rows(kind, port, user):
         # Patch panel, console and power ports: both ends of what runs through the port.
         for label, objects in _both_ends(kind, port):
             add_all(label, objects)
-    if port.cable is not None:
-        add(_('Cable'), link=_link(port.cable, user))
-        add(_('Cable status'), port.cable.get_status_display())
-    elif getattr(port, 'mark_connected', False):
-        add(_('Cable'), _('Marked as connected'))
     if kind == PortKindChoices.INTERFACE:
         add(_('Speed'), _speed(port.speed))
         if port.lag_id:
@@ -258,6 +265,7 @@ def device_ports(device, kinds, user=None, details=True):
                 info.url = port.get_absolute_url()
                 info.trace_url = reverse(f'dcim:{model._meta.model_name}_trace', args=[port.pk])
                 info.rows = _card_rows(kind, port, user)
+                info.cable = _cable_of(port, user)
             result.append(info)
     return result
 

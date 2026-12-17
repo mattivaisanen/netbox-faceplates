@@ -140,11 +140,19 @@ def _number_auto(result, items, rects, positions, blank_positions, layout):
     # Numbers shrink with the ports when a crowded layout is scaled down to fit.
     first = items[plain[0]]
     size = layout.label_size * min(1.0, rects[plain[0]].w / SHAPES[first.shape].width)
+    boxes = []
     for adapter, box in sorted(adapters.items()):
         x1, y1 = min(r.x for r in box), min(r.y for r in box)
         x2, y2 = max(r.x + r.w for r in box), max(r.y + r.h for r in box)
-        result.labels.append(Label(str(adapter + 1), layout.label_side, autolayout.Rect(x1, y1, x2 - x1, y2 - y1),
-                                   size))
+        boxes.append((adapter, autolayout.Rect(x1, y1, x2 - x1, y2 - y1)))
+    # "Outside": the top row's numbers above it, the bottom row's below it (rows between: left).
+    top = min(round(r.y, 1) for _a, r in boxes)
+    bottom = max(round(r.y, 1) for _a, r in boxes)
+    for adapter, rect in boxes:
+        side = layout.label_side
+        if side == 'outside':
+            side = 'top' if round(rect.y, 1) == top else 'bottom' if round(rect.y, 1) == bottom else 'left'
+        result.labels.append(Label(str(adapter + 1), side, rect, size))
 
 
 def picture_of(layout, device_type, face):

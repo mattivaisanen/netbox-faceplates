@@ -5,7 +5,8 @@ from django.urls import reverse
 from dcim.models import Device, DeviceRole, DeviceType, FrontPortTemplate, Manufacturer, Rack, Site
 from utilities.testing import TestCase
 
-from netbox_faceplates.models import FaceplateLayout
+from netbox_faceplates.models import FaceplateLayout, PortPlacement
+from netbox_faceplates.templates import apply_template, copy_layout
 
 
 class FaceplatePagesTest(TestCase):
@@ -39,3 +40,13 @@ class FaceplatePagesTest(TestCase):
         response = self.client.get(reverse('dcim-api:rack-elevation', args=[self.rack.pk]) + '?render=svg')
         self.assertHttpStatus(response, 200)
         self.assertIn(svg_url, response.content.decode())
+
+    def test_template_copied_into_device_type(self):
+        source = FaceplateLayout.objects.get(device_type=self.device.device_type, face='front')
+        PortPlacement.objects.create(layout=source, kind='frontport', name='P1', x=0.1, y=0.1, width=0.05, height=0.2)
+        template = copy_layout(source, name='4 LC', reference_type=self.device.device_type)
+        maker = self.device.device_type.manufacturer
+        other = DeviceType.objects.create(manufacturer=maker, model='Other', slug='other')
+        layout = apply_template(template, other)
+        self.assertEqual(layout.device_type, other)
+        self.assertEqual(list(layout.placements.values_list('name', flat=True)), ['P1'])
