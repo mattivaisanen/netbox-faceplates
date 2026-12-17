@@ -83,6 +83,23 @@ def _legend(face):
     return legend
 
 
+def device_card_context(request, device, faces):
+    """Context of the faceplate card (inc/faceplate_card.html) for these faces of a device."""
+    faces = [
+        _face_context(layouts.build_face(face, device=device, user=request.user), request, 'device', device)
+        for face in faces
+    ]
+    return {
+        'faces': faces,
+        'cards': [f['cards'] for f in faces],
+        # The type's layouts can be copied into a device override.
+        'can_override': request.user.has_perm(ADD_PERM),
+        # "Connect cable" opens NetBox's own cable form for free ports.
+        'cable': {'add_url': reverse('dcim:cable_add'), 'return_url': request.path}
+        if request.user.has_perm('dcim.add_cable') else None,
+    }
+
+
 @register_model_view(Device, 'faceplate', path='faceplate')
 class DeviceFaceplateView(generic.ObjectView):
     """The device's Faceplate tab: front and rear with live port status and hover cards."""
@@ -91,19 +108,7 @@ class DeviceFaceplateView(generic.ObjectView):
     tab = ViewTab(label=gettext_lazy('Faceplate'), weight=2200)
 
     def get_extra_context(self, request, instance):
-        faces = [
-            _face_context(layouts.build_face(face, device=instance, user=request.user), request, 'device', instance)
-            for face in FaceChoices.values()
-        ]
-        return {
-            'faces': faces,
-            'cards': [f['cards'] for f in faces],
-            # The type's layouts can be copied into a device override.
-            'can_override': request.user.has_perm(ADD_PERM),
-            # "Connect cable" opens NetBox's own cable form for free ports.
-            'cable': {'add_url': reverse('dcim:cable_add'), 'return_url': request.path}
-            if request.user.has_perm('dcim.add_cable') else None,
-        }
+        return device_card_context(request, instance, FaceChoices.values())
 
 
 @register_model_view(DeviceType, 'faceplate', path='faceplate')

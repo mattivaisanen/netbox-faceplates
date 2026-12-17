@@ -27,6 +27,13 @@ type's port templates, with every port free.
 The device's own page shows a small picture of its front faceplate under
 **Management**, when it has one. Clicking it opens the Faceplate tab.
 
+## On the component tabs
+
+The Interfaces, Front ports, Rear ports, Console and Power tabs of a device
+show the side those ports are on above the list, with the same hover cards
+and cable actions as the Faceplate tab. Turn it off with
+`component_tab_faceplates`.
+
 ## Which layout is used
 
 1. The device's own layout for that side, if it has one.
@@ -147,7 +154,7 @@ device. NetBox's **Images and Labels** menu works as before.
 
 ## Connecting cables from the faceplate
 
-On a device's Faceplate tab, and in the preview on the device page, the
+On a device's Faceplate tab, and above its component lists, the
 hover card of a free port has **Connect cable**, which opens NetBox's cable form with that port filled in. To
 connect several ports as one cable end (e.g. both fibres of a duplex pair),
 Ctrl-click them or switch on **Select multiple**, then **Connect N ports**.

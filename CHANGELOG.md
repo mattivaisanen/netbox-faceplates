@@ -3,6 +3,7 @@
 ## Unreleased
 
 New:
+- Faceplate above the list on a device's Interfaces, Front ports, Rear ports, Console and Power tabs (setting `component_tab_faceplates`).
 - Front faceplate preview on the device page, under Management, for devices that have a faceplate.
 - Hover card of patch panel, console and power ports shows both ends of the cable path.
 
@@ -11,7 +12,8 @@ Fixed:
 - Hover card opens under the mouse pointer.
 - Port names from templates with `{vc_position}` are shown filled in, and virtual chassis members match their type's manual layout.
 - Editor port list: long names end in an ellipsis (full name on hover), type on its own line.
-- Device page preview: hover cards like the tab (with Connect cable), and a link to the tab.
+- Device page preview is a plain picture linking to the Faceplate tab.
+- Faster hover on the Faceplate tab.
 - Faceplate tab: Connect cable on free ports, and Ctrl-click / Select multiple to connect several ports as one cable end. No Trace on uncabled interfaces.
 - Optional port numbers beside ports (per auto layout, or per port in the editor): one number per port, or per adapter when ports per adapter is set; aligned, with room kept between rows where the panel has space (ports never shrink for it); adjustable size, in NetBox's font.
 - Layout form: essentials first, only the settings of the chosen mode shown, rarely used options under Advanced.

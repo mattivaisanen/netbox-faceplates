@@ -36,11 +36,15 @@ class NetBoxFaceplatesConfig(PluginConfig):
         # A small front faceplate preview on the device page, under Management,
         # for devices that have a faceplate (same rule as in elevations).
         'device_page_preview': True,
+        # The faceplate above the list on the device's Interfaces, Front ports,
+        # Rear ports, Console and Power tabs (the side those ports are on).
+        'component_tab_faceplates': True,
         # Largest picture accepted for a manual layout, in megabytes.
         'max_image_size_mb': 5,
     }
 
     menu_items = 'navigation.menu_items'
+    template_extensions = 'template_content.template_extensions'
 
     def ready(self):
         super().ready()
