@@ -1,0 +1,66 @@
+from django import forms
+from django.utils.translation import gettext_lazy as _
+
+from dcim.models import Device, DeviceType
+from netbox.forms import NetBoxModelFilterSetForm, NetBoxModelForm
+from utilities.forms import add_blank_choice
+from utilities.forms.fields import DynamicModelChoiceField, DynamicModelMultipleChoiceField, TagFilterField
+from utilities.forms.rendering import FieldSet
+
+from .choices import FaceChoices, ModeChoices, PortKindChoices
+from .models import FaceplateLayout
+
+
+class FaceplateLayoutForm(NetBoxModelForm):
+    device_type = DynamicModelChoiceField(
+        queryset=DeviceType.objects.all(), required=False, label=_('Device type'),
+        help_text=_('Layout for every device of this type'),
+    )
+    device = DynamicModelChoiceField(
+        queryset=Device.objects.all(), required=False, label=_('Device'),
+        help_text=_("This device only, instead of its type's layout"),
+    )
+    port_kinds = forms.MultipleChoiceField(
+        choices=PortKindChoices, required=False, label=_('Port kinds'),
+        help_text=_('What this face shows. None picked: the plugin defaults for the face.'),
+    )
+
+    fieldsets = (
+        FieldSet('device_type', 'device', 'face', 'mode', 'description', 'tags', name=_('Layout')),
+        FieldSet('image', name=_('Manual layout')),
+        FieldSet('rows', 'flow', 'group_size', 'numbering_start', 'port_kinds', name=_('Auto layout')),
+    )
+
+    class Meta:
+        model = FaceplateLayout
+        fields = (
+            'device_type', 'device', 'face', 'mode', 'image', 'rows', 'flow', 'group_size', 'numbering_start',
+            'port_kinds', 'description', 'tags',
+        )
+
+    def clean_image(self):
+        """Pictures are size-limited; Django's ImageField already refuses anything Pillow can't read (SVG too)."""
+        from . import NetBoxFaceplatesConfig
+
+        image = self.cleaned_data.get('image')
+        limit = NetBoxFaceplatesConfig.settings('max_image_size_mb')
+        if image and hasattr(image, 'size') and image.size > limit * 1024 * 1024:
+            raise forms.ValidationError(_('The picture is larger than {limit} MB.').format(limit=limit))
+        return image
+
+
+class FaceplateLayoutFilterForm(NetBoxModelFilterSetForm):
+    model = FaceplateLayout
+    fieldsets = (
+        FieldSet('q', 'filter_id', 'tag'),
+        FieldSet('device_type_id', 'device_id', 'face', 'mode', name=_('Layout')),
+    )
+    device_type_id = DynamicModelMultipleChoiceField(
+        queryset=DeviceType.objects.all(), required=False, label=_('Device type'),
+    )
+    device_id = DynamicModelMultipleChoiceField(queryset=Device.objects.all(), required=False, label=_('Device'))
+    face = forms.ChoiceField(choices=add_blank_choice(FaceChoices), required=False, label=_('Face'))
+    mode = forms.ChoiceField(choices=add_blank_choice(ModeChoices), required=False, label=_('Mode'))
+    tag = TagFilterField(model)
+
+

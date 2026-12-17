@@ -1,0 +1,238 @@
+from django.contrib import messages
+from django.core.exceptions import PermissionDenied
+from django.core.files.base import ContentFile
+from django.db import transaction
+from django.http import Http404, HttpResponse
+from django.middleware.csrf import get_token
+from django.shortcuts import get_object_or_404, redirect
+from django.urls import reverse
+from django.utils.safestring import mark_safe
+from django.utils.translation import gettext as _
+from django.utils.translation import gettext_lazy
+from django.views.generic import View
+
+from dcim.models import Device, DeviceType
+from netbox.views import generic
+from utilities.views import ConditionalLoginRequiredMixin, ViewTab, register_model_view
+
+from . import autolayout, filtersets, forms, layouts, render, tables
+from .choices import FaceChoices, ModeChoices, PortKindChoices
+from .connectors import FACE_WIDTH
+from .models import FaceplateLayout, PortPlacement
+
+CHANGE_PERM = 'netbox_faceplates.change_faceplatelayout'
+ADD_PERM = 'netbox_faceplates.add_faceplatelayout'
+
+
+def _face_context(face, request, owner_field, owner):
+    """What the tab template needs for one face: the SVG, hover cards and layout links."""
+    layout = face.layout
+    add_url = None
+    # A layout that belongs to this page's object can be edited here; otherwise offer to add one.
+    own = layout is not None and getattr(layout, f'{owner_field}_id') == owner.pk
+    if not own and request.user.has_perm(ADD_PERM):
+        add_url = reverse('plugins:netbox_faceplates:faceplatelayout_add') + (
+            f'?{owner_field}={owner.pk}&face={face.face}&return_url={request.path}'
+        )
+    counts = {'connected': 0, 'planned': 0, 'free': 0, 'disabled': 0}
+    for item, _rect in face.placed:
+        if item.kind != PortKindChoices.MODULEBAY:
+            counts[item.status] += 1
+            counts['disabled'] += item.disabled
+    return {
+        'face': face,
+        'name': dict(FaceChoices.CHOICES)[face.face],
+        'svg': mark_safe(render.render(face, interactive=True)),  # built by svgwrite, which escapes all text
+        'cards': [item.card() for item, _rect in face.placed],
+        'unplaced': face.unplaced,
+        'counts': counts,
+        'layout': layout,
+        'own_layout': own,
+        'add_url': add_url,
+        'can_change': layout is not None and request.user.has_perm(CHANGE_PERM, layout),
+        'editor_url': reverse('plugins:netbox_faceplates:faceplatelayout_editor', args=[layout.pk])
+        if layout is not None and layout.mode == ModeChoices.MANUAL else None,
+    }
+
+
+@register_model_view(Device, 'faceplate', path='faceplate')
+class DeviceFaceplateView(generic.ObjectView):
+    """The device's Faceplate tab: front and rear with live port status and hover cards."""
+    queryset = Device.objects.select_related('device_type')
+    template_name = 'netbox_faceplates/device_faceplate.html'
+    tab = ViewTab(label=gettext_lazy('Faceplate'), weight=2200)
+
+    def get_extra_context(self, request, instance):
+        faces = [
+            _face_context(layouts.build_face(face, device=instance, user=request.user), request, 'device', instance)
+            for face in FaceChoices.values()
+        ]
+        return {
+            'faces': faces,
+            'cards': [f['cards'] for f in faces],
+            # The type's layouts can be copied into a device override.
+            'can_override': request.user.has_perm(ADD_PERM),
+        }
+
+
+@register_model_view(DeviceType, 'faceplate', path='faceplate')
+class DeviceTypeFaceplateView(generic.ObjectView):
+    """The device type's Faceplate tab: a preview from its port templates, and its layouts."""
+    queryset = DeviceType.objects.all()
+    template_name = 'netbox_faceplates/devicetype_faceplate.html'
+    tab = ViewTab(label=gettext_lazy('Faceplate'), weight=2200)
+
+    def get_extra_context(self, request, instance):
+        faces = [
+            _face_context(layouts.build_face(face, device_type=instance), request, 'device_type', instance)
+            for face in FaceChoices.values()
+        ]
+        return {'faces': faces, 'cards': [f['cards'] for f in faces]}
+
+
+class DeviceOverrideView(ConditionalLoginRequiredMixin, View):
+    """Copies the device type's layout for one face into a layout for this device only."""
+
+    def post(self, request, pk, face):
+        if face not in FaceChoices.values():
+            raise Http404()
+        device = get_object_or_404(Device.objects.restrict(request.user, 'view'), pk=pk)
+        if not request.user.has_perm(ADD_PERM):
+            raise PermissionDenied()
+        if FaceplateLayout.objects.filter(device=device, face=face).exists():
+            messages.info(request, _('This device already has its own layout for this face.'))
+            return redirect(reverse('dcim:device_faceplate', args=[pk]))
+        source = FaceplateLayout.objects.filter(device_type=device.device_type, face=face).first()
+        with transaction.atomic():
+            layout = FaceplateLayout(device=device, face=face)
+            if source is not None:
+                for name in ('mode', 'rows', 'flow', 'group_size', 'numbering_start', 'port_kinds', 'description'):
+                    setattr(layout, name, getattr(source, name))
+                if source.image:
+                    # A copy of the file, so deleting one layout never removes the other's picture.
+                    source.image.open('rb')
+                    layout.image.save(source.image.name.rsplit('/', 1)[-1], ContentFile(source.image.read()),
+                                      save=False)
+                    source.image.close()
+            layout.full_clean()
+            layout.save()
+            if source is not None:
+                PortPlacement.objects.bulk_create(
+                    PortPlacement(layout=layout, kind=p.kind, name=p.name, x=p.x, y=p.y, width=p.width,
+                                  height=p.height)
+                    for p in source.placements.all()
+                )
+        messages.success(request, _('This device now has its own {face} layout.').format(face=face))
+        if layout.mode == ModeChoices.MANUAL:
+            return redirect(reverse('plugins:netbox_faceplates:faceplatelayout_editor', args=[layout.pk]))
+        return redirect(reverse('plugins:netbox_faceplates:faceplatelayout_edit', args=[layout.pk]))
+
+
+class FaceplateSVGView(ConditionalLoginRequiredMixin, View):
+    """A device's faceplate as a standalone SVG file, drawn in rack elevations."""
+
+    def get(self, request, pk, face):
+        if face not in FaceChoices.values():
+            raise Http404()
+        device = get_object_or_404(Device.objects.restrict(request.user, 'view').select_related('device_type'), pk=pk)
+        drawing = layouts.build_face(face, device=device, details=False)
+        response = HttpResponse(render.render(drawing, embed_picture=True), content_type='image/svg+xml')
+        # Port status changes with every cable, so browsers must ask again each time.
+        response['Cache-Control'] = 'private, no-cache'
+        return response
+
+
+#
+# Layouts
+#
+
+@register_model_view(FaceplateLayout, 'list', path='', detail=False)
+class FaceplateLayoutListView(generic.ObjectListView):
+    queryset = FaceplateLayout.objects.select_related('device_type__manufacturer', 'device')
+    filterset = filtersets.FaceplateLayoutFilterSet
+    filterset_form = forms.FaceplateLayoutFilterForm
+    table = tables.FaceplateLayoutTable
+
+
+@register_model_view(FaceplateLayout)
+class FaceplateLayoutView(generic.ObjectView):
+    queryset = FaceplateLayout.objects.select_related('device_type', 'device__device_type')
+
+    def get_extra_context(self, request, instance):
+        face = layouts.build_face(
+            instance.face, device=instance.device, device_type=instance.device_type, layout=instance,
+            user=request.user,
+        )
+        return {
+            'svg': mark_safe(render.render(face)),
+            'placed_count': len(face.placed),
+            'unplaced': face.unplaced,
+        }
+
+
+@register_model_view(FaceplateLayout, 'add', detail=False)
+@register_model_view(FaceplateLayout, 'edit')
+class FaceplateLayoutEditView(generic.ObjectEditView):
+    queryset = FaceplateLayout.objects.all()
+    form = forms.FaceplateLayoutForm
+
+    def get_return_url(self, request, obj=None):
+        # A new manual layout goes straight on to the editor.
+        if obj is not None and obj.pk and obj.mode == ModeChoices.MANUAL and not obj.placements.exists():
+            return reverse('plugins:netbox_faceplates:faceplatelayout_editor', args=[obj.pk])
+        return super().get_return_url(request, obj)
+
+
+@register_model_view(FaceplateLayout, 'delete')
+class FaceplateLayoutDeleteView(generic.ObjectDeleteView):
+    queryset = FaceplateLayout.objects.all()
+
+
+@register_model_view(FaceplateLayout, 'bulk_delete', path='delete', detail=False)
+class FaceplateLayoutBulkDeleteView(generic.BulkDeleteView):
+    queryset = FaceplateLayout.objects.all()
+    filterset = filtersets.FaceplateLayoutFilterSet
+    table = tables.FaceplateLayoutTable
+
+
+@register_model_view(FaceplateLayout, 'editor', path='editor')
+class FaceplateLayoutEditorView(generic.ObjectView):
+    """The manual layout editor: place each port over the picture."""
+    queryset = FaceplateLayout.objects.select_related('device_type', 'device__device_type')
+    template_name = 'netbox_faceplates/editor.html'
+
+    def get_required_permission(self):
+        return CHANGE_PERM
+
+    def get_extra_context(self, request, instance):
+        device_type = instance.device_type_for_images
+        face = layouts.build_face(instance.face, device=instance.device, device_type=instance.device_type,
+                                  layout=instance, user=request.user, details=False)
+        items = [item for item, _rect in face.placed] + face.unplaced
+        # An auto layout of the same ports, offered as a starting point.
+        auto = autolayout.auto_layout(items, autolayout.Settings(), device_type.u_height)
+        picture = layouts.picture_of(instance, device_type, instance.face)
+        height = face.height
+
+        def fraction(rect):
+            return {'x': rect.x / FACE_WIDTH, 'y': rect.y / height, 'w': rect.w / FACE_WIDTH, 'h': rect.h / height}
+
+        data = {
+            'aspect': FACE_WIDTH / height,
+            'picture': picture.url if picture else '',
+            'ports': [
+                {'kind': item.kind, 'name': item.name, 'type': item.type_label, 'shape': item.shape,
+                 'auto': fraction(rect) if rect else None}
+                for item, rect in zip(items, auto)
+            ],
+            'placements': [
+                {'kind': p.kind, 'name': p.name, 'x': p.x, 'y': p.y, 'w': p.width, 'h': p.height}
+                for p in instance.placements.all()
+            ],
+            'save_url': reverse('plugins-api:netbox_faceplates-api:faceplatelayout-placements', args=[instance.pk]),
+            'done_url': instance.get_absolute_url(),
+            # NetBox's CSRF cookie is HttpOnly, so the script gets the token from the page.
+            'csrf_token': get_token(request),
+            'kinds': {key: str(label) for key, label in PortKindChoices.CHOICES},
+        }
+        return {'editor_data': data}

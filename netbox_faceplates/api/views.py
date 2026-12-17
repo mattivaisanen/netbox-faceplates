@@ -1,0 +1,40 @@
+"""REST API: /api/plugins/faceplates/."""
+from django.db import transaction
+from rest_framework.decorators import action
+from rest_framework.exceptions import PermissionDenied, ValidationError
+from rest_framework.response import Response
+
+from netbox.api.viewsets import NetBoxModelViewSet
+
+from .. import filtersets
+from ..models import FaceplateLayout, PortPlacement
+from . import serializers
+
+
+class FaceplateLayoutViewSet(NetBoxModelViewSet):
+    queryset = FaceplateLayout.objects.select_related('device_type', 'device').prefetch_related('tags')
+    serializer_class = serializers.FaceplateLayoutSerializer
+    filterset_class = filtersets.FaceplateLayoutFilterSet
+
+    @action(detail=True, methods=['get', 'put'])
+    def placements(self, request, pk):
+        """
+        GET: every port placement of a manual layout. PUT: replace them all
+        with the list sent, in one transaction (the layout editor's Save).
+        """
+        layout = self.get_object()
+        if request.method == 'PUT':
+            if not request.user.has_perm('netbox_faceplates.change_faceplatelayout', layout):
+                raise PermissionDenied()
+            serializer = serializers.PortPlacementSerializer(data=request.data, many=True)
+            serializer.is_valid(raise_exception=True)
+            keys = [(p['kind'], p['name']) for p in serializer.validated_data]
+            if len(keys) != len(set(keys)):
+                raise ValidationError('A port is placed twice.')
+            with transaction.atomic():
+                layout.snapshot()
+                layout.placements.all().delete()
+                PortPlacement.objects.bulk_create(PortPlacement(layout=layout, **p) for p in serializer.validated_data)
+                layout.save()  # change-logs the layout and updates last_updated
+        data = serializers.PortPlacementSerializer(layout.placements.all(), many=True).data
+        return Response(data)

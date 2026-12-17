@@ -1,0 +1,11 @@
+{% extends 'dcim/devicetype/base.html' %}
+{% load i18n %}
+
+{% block content %}
+  <div class="row">
+    <div class="col col-12">
+      <p class="text-muted">{% trans "Preview from this type's port templates, all ports shown free. Each device of this type shows its live port status on its own Faceplate tab." %}</p>
+      {% include 'netbox_faceplates/inc/faceplate_card.html' %}
+    </div>
+  </div>
+{% endblock %}

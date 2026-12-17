@@ -1,0 +1,182 @@
+"""
+Draws a faceplate (layouts.Face) as SVG.
+
+The same drawing is used on the device's Faceplate tab (inline, with hover
+cards) and in rack elevations (a standalone SVG file). Each port is a small
+flat picture of its connector, scaled into its rectangle:
+
+- the adapter or jack body keeps its connector colour (APC green, UPC blue);
+- a cabled port gets a plug in its opening: green when the cable is
+  connected, amber when it is planned or being decommissioned;
+- a free port shows its empty opening;
+- a disabled interface gets a red diagonal strike.
+
+No text, numbers or group frames are drawn on the faceplate itself; the
+hover card and the port lists carry the names.
+"""
+import base64
+import mimetypes
+
+import svgwrite
+
+from . import connectors as c
+from .choices import PortKindChoices
+from .connectors import EAR_WIDTH, FACE_WIDTH, SHAPES, UNIT_HEIGHT
+from .ports import CONNECTED, PLANNED
+
+METAL = '#24282e'
+EAR = '#1d2024'
+EAR_HOLE = '#e4e7eb'
+JACK_BODY = '#5b616b'
+CAGE_BODY = '#8a919b'
+EMPTY_FERRULE = '#f1f2f4'
+BAY_WITH_MODULE = '#3a3f47'
+BAY_EMPTY = '#1f2227'
+
+
+def _darker(colour, factor=0.65):
+    """A darker shade of a #rrggbb colour (adapter side tabs)."""
+    value = colour.lstrip('#')
+    r, g, b = (int(value[i:i + 2], 16) for i in (0, 2, 4))
+    return '#{:02x}{:02x}{:02x}'.format(*(int(v * factor) for v in (r, g, b)))
+
+
+def _plug(status):
+    """(fill, edge) of the plug drawn in a cabled port, or (None, None) for a free one."""
+    if status == CONNECTED:
+        return c.PLUG_CONNECTED, c.PLUG_CONNECTED_EDGE
+    if status == PLANNED:
+        return c.PLUG_PLANNED, c.PLUG_PLANNED_EDGE
+    return None, None
+
+
+def _connector(dwg, item, rect, face_height):
+    """One port as a nested SVG in its rectangle, drawn at its shape's own size and stretched to fit."""
+    shape = SHAPES[item.shape]
+    w, h = shape.width, shape.height
+    box = dwg.svg(insert=(round(rect.x, 2), round(rect.y, 2)), size=(round(rect.w, 2), round(rect.h, 2)),
+                  viewBox=f'0 0 {w} {h}', preserveAspectRatio='none')
+    plug, edge = _plug(item.status)
+    hole = {'fill': plug or c.OPENING}
+    if plug:
+        hole.update(stroke=edge, stroke_width=1)
+    body = item.body
+    key = shape.key
+
+    if key == 'rj45':
+        box.add(dwg.rect((0, 0), (w, h), rx=1, fill=JACK_BODY))
+        # The latch notch points away from the middle of the faceplate, like real stacked jacks.
+        top_half = rect.y + rect.h / 2 < face_height / 2
+        box.add(dwg.path(d='M3 6h4v-3h8v3h4v10h-16z' if top_half else 'M3 2h16v10h-4v3h-8v-3h-4z', **hole))
+    elif key in ('sfp', 'qsfp'):
+        box.add(dwg.rect((0, 0), (w, h), fill=CAGE_BODY))
+        box.add(dwg.rect((3, 5), (w - 6, h - 10), **hole))
+    elif key in ('lc', 'sc'):
+        # Adapter: side tab, coloured body, then the port opening with its ferrule.
+        tab_y, tab_h = (4, 11) if key == 'lc' else (6, 14)
+        box.add(dwg.rect((0, tab_y), (w, tab_h), fill=_darker(body)))
+        box.add(dwg.rect((2, 0), (w - 4, h), rx=2, fill=body))
+        if key == 'lc':
+            opening = dwg.rect((3.5, 2), (15, 15), rx=1.5, fill=plug or EMPTY_FERRULE)
+            centre, radius = (11, 9.5), 3.2
+        else:
+            opening = dwg.rect((5, 4), (14, 18), rx=1.5, fill=plug or EMPTY_FERRULE)
+            centre, radius = (12, 13), 3.4
+        if plug:
+            opening.update({'stroke': edge, 'stroke-width': 1})
+        box.add(opening)
+        box.add(dwg.circle(centre, radius, fill=edge or '#0b0c0e'))
+    elif key == 'mpo':
+        box.add(dwg.rect((0, 0), (w, h), rx=2, fill=body))
+        box.add(dwg.rect((26, 2), (8, 4), fill=_darker(body)))  # key
+        box.add(dwg.rect((8, 7), (44, 10), fill=plug or EMPTY_FERRULE, **({'stroke': edge} if plug else {})))
+        if not plug:
+            box.add(dwg.rect((14, 11), (32, 2), fill='#0b0c0e'))
+    elif key in ('inlet', 'outlet'):
+        box.add(dwg.rect((0, 0), (w, h), rx=3, fill='#1b1d21'))
+        box.add(dwg.path(d='M12 8h32l6 7v21h-44v-21z', fill=plug or ('#3a3f47' if key == 'inlet' else '#0b0c0e'),
+                         **({'stroke': edge} if plug else {})))
+        if not plug:
+            # Pins on an inlet (C14), slots on an outlet (C13).
+            colour = '#c9b27a' if key == 'inlet' else '#3a3f47'
+            for x in (18, 26, 34):
+                box.add(dwg.rect((x, 19), (4, 10), fill=colour))
+    else:
+        box.add(dwg.rect((0, 0), (w, h), rx=1, fill=JACK_BODY))
+        box.add(dwg.rect((3, 3), (w - 6, h - 6), **hole))
+
+    if item.disabled:
+        box.add(dwg.line((2, h - 2), (w - 2, 2), stroke=c.DISABLED_STRIKE, stroke_width=2.5))
+    return box
+
+
+def _bay(dwg, item, rect):
+    """A module bay: a plate, lighter when a module is installed. Its ports are drawn on top."""
+    group = dwg.g()
+    group.add(dwg.rect((rect.x, rect.y), (rect.w, rect.h), rx=3,
+                      fill=BAY_WITH_MODULE if item.status == CONNECTED else BAY_EMPTY, stroke='#000',
+                      stroke_width=0.5))
+    for x in (rect.x + 5, rect.x + rect.w - 5):
+        group.add(dwg.circle((x, rect.y + rect.h / 2), min(2.5, rect.h / 8), fill='#8a919b'))
+    return group
+
+
+def _picture_href(picture, embed):
+    """URL of a layout picture, or a data: URL when the SVG must stand alone."""
+    if not embed:
+        return picture.url
+    try:
+        picture.open('rb')
+        data = picture.read()
+    finally:
+        picture.close()
+    mime = mimetypes.guess_type(picture.name)[0] or 'image/png'
+    return f'data:{mime};base64,{base64.b64encode(data).decode()}'
+
+
+def render(face, interactive=False, embed_picture=False):
+    """
+    The faceplate as an SVG string. interactive=True adds what the tab's
+    script needs (an index and focus per port); embed_picture=True puts a
+    manual layout's picture inside the SVG, needed when the SVG is shown as
+    an image (rack elevations), where it can't load other files.
+    """
+    height = round(face.height, 2)
+    dwg = svgwrite.Drawing(size=(FACE_WIDTH, height), profile='full', debug=False)
+    dwg.viewbox(0, 0, FACE_WIDTH, height)
+    dwg.attribs['class'] = 'nbf-face'
+    dwg.attribs['preserveAspectRatio'] = 'none'
+
+    try:
+        href = _picture_href(face.picture, embed_picture) if face.picture else None
+    except (OSError, ValueError):
+        href = None  # a missing picture file draws the plain plate instead
+    if href:
+        dwg.add(dwg.image(href, insert=(0, 0), size=(FACE_WIDTH, height), preserveAspectRatio='none'))
+    else:
+        _plate(dwg, height)
+
+    for index, (item, rect) in enumerate(face.placed):
+        if item.kind == PortKindChoices.MODULEBAY:
+            element = _bay(dwg, item, rect)
+        else:
+            element = _connector(dwg, item, rect, height)
+        if interactive:
+            group = dwg.g(class_='nbf-port', tabindex='0', role='button', **{'data-port': index})
+            group['aria-label'] = item.name
+            group.add(element)
+            element = group
+        dwg.add(element)
+    return dwg.tostring()
+
+
+def _plate(dwg, height):
+    """The plain metal front with its two rack ears, for faces without a picture."""
+    dwg.add(dwg.rect((0, 0), (FACE_WIDTH, height), fill=METAL))
+    units = max(1, round(height / UNIT_HEIGHT))
+    for x in (0, FACE_WIDTH - EAR_WIDTH):
+        dwg.add(dwg.rect((x, 0), (EAR_WIDTH, height), fill=EAR))
+        for unit in range(units):
+            top = unit * UNIT_HEIGHT
+            for y in (top + 10, top + UNIT_HEIGHT - 19):
+                dwg.add(dwg.rect((x + 11, y), (22, 9), rx=4.5, fill=EAR_HOLE))

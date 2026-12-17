@@ -1,0 +1,53 @@
+/* Faceplate tab, layout preview and editor. Class prefix nbf-; colours from Tabler variables so light and dark themes work. */
+
+.nbf-stage { position: relative; max-width: 1100px; }
+.nbf-stage > svg.nbf-face { display: block; width: 100%; height: auto; border-radius: 2px; }
+
+/* Ports on the tab: pointer, a ring on hover and keyboard focus. */
+.nbf-port { cursor: pointer; outline: none; }
+.nbf-port:hover > *, .nbf-port:focus-visible > *, .nbf-port.nbf-active > * {
+  filter: drop-shadow(0 0 1.5px #fff) drop-shadow(0 0 3px var(--tblr-primary, #1c64b8));
+}
+
+.nbf-hovercard {
+  position: absolute; z-index: 20; width: 320px; max-width: 90vw;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, .18);
+}
+.nbf-hovercard .card-header { display: flex; align-items: center; gap: .5rem; padding: .5rem .75rem; }
+.nbf-hovercard .card-body { padding: .5rem .75rem .75rem; }
+.nbf-hovercard dl { display: grid; grid-template-columns: 96px 1fr; gap: .25rem .6rem; margin: 0 0 .6rem; font-size: .85rem; }
+.nbf-hovercard dt { color: var(--tblr-secondary, #566070); font-weight: normal; }
+.nbf-hovercard dd { margin: 0; overflow-wrap: anywhere; }
+.nbf-badge-connected { background: #5ee07a; color: #0d2b16; }
+.nbf-badge-planned { background: #f59f00; color: #1d273b; }
+.nbf-badge-free { background: var(--tblr-bg-surface-secondary, #eef1f4); color: var(--tblr-body-color, #1d273b); }
+.nbf-badge-disabled { background: #d63939; color: #fff; }
+
+.nbf-legend { display: flex; flex-wrap: wrap; gap: .4rem 1.1rem; font-size: .85rem; color: var(--tblr-secondary, #566070); }
+.nbf-legend span { display: inline-flex; align-items: center; gap: .4rem; }
+.nbf-swatch { display: inline-block; width: 14px; height: 12px; border-radius: 2px; border: 1px solid transparent; }
+.nbf-swatch-disabled {
+  background: linear-gradient(to top right, transparent 40%, #ff4d4d 40%, #ff4d4d 60%, transparent 60%), #08090b;
+}
+
+/* Layout editor */
+.nbf-editor { display: flex; flex-wrap: wrap; gap: 1rem; align-items: flex-start; }
+.nbf-editor-list { flex: 1 1 220px; max-width: 280px; }
+.nbf-editor-list .list-group { max-height: 60vh; overflow-y: auto; }
+.nbf-editor-list .list-group-item { display: flex; justify-content: space-between; gap: .5rem; cursor: pointer; padding: .35rem .75rem; }
+.nbf-editor-list .list-group-item.nbf-placed { color: var(--tblr-secondary, #566070); }
+.nbf-editor-main { flex: 999 1 600px; min-width: 0; }
+.nbf-canvas {
+  position: relative; width: 100%; background: #24282e center / 100% 100% no-repeat;
+  user-select: none; touch-action: none; cursor: crosshair; border-radius: 2px;
+}
+.nbf-area {
+  position: absolute; box-sizing: border-box; background: rgba(76, 154, 240, .35);
+  border: 1.5px solid #6fb0f7; cursor: move;
+}
+.nbf-area.nbf-bay { background: transparent; border-style: dashed; border-color: #9cc5f5; }
+.nbf-area.nbf-selected { border: 2px solid #fff; box-shadow: 0 0 0 2px var(--tblr-primary, #1c64b8); }
+.nbf-handle {
+  position: absolute; right: -5px; bottom: -5px; width: 9px; height: 9px;
+  background: #fff; border: 1px solid var(--tblr-primary, #1c64b8); cursor: nwse-resize;
+}

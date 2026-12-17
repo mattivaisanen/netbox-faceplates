@@ -1,0 +1,67 @@
+{% load i18n %}
+{% load netbox_faceplates %}
+{# The faceplate card shared by the device and device type tabs. Needs `faces` and `cards`. #}
+<link rel="stylesheet" href="{% faceplate_asset 'faceplate.css' %}">
+<div class="card nbf-card">
+  <div class="card-header">
+    <h2 class="card-title">{% trans "Faceplate" %}</h2>
+    <div class="btn-group btn-group-sm ms-3" role="group" aria-label="{% trans "Side" %}">
+      {% for f in faces %}
+        <button type="button" class="btn btn-outline-primary nbf-side{% if forloop.first %} active{% endif %}" data-face="{{ forloop.counter0 }}" aria-pressed="{% if forloop.first %}true{% else %}false{% endif %}">{{ f.name }}</button>
+      {% endfor %}
+    </div>
+    <div class="card-actions">
+      {% for f in faces %}
+        <span class="nbf-face-actions{% if not forloop.first %} d-none{% endif %}" data-face="{{ forloop.counter0 }}">
+          <span class="text-muted small me-2">{{ f.face.source }}</span>
+          {% if f.own_layout and f.can_change %}
+            {% if f.editor_url %}
+              <a href="{{ f.editor_url }}" class="btn btn-sm btn-ghost-primary"><i class="mdi mdi-pencil"></i> {% trans "Edit layout" %}</a>
+            {% endif %}
+            <a href="{% url 'plugins:netbox_faceplates:faceplatelayout_edit' pk=f.layout.pk %}?return_url={{ request.path }}" class="btn btn-sm btn-ghost-primary"><i class="mdi mdi-cog"></i> {% trans "Settings" %}</a>
+          {% elif f.layout and not f.own_layout %}
+            <a href="{% url 'dcim:devicetype_faceplate' pk=object.device_type.pk %}" class="btn btn-sm btn-ghost-primary"><i class="mdi mdi-pencil"></i> {% trans "Edit type layout" %}</a>
+            {% if can_override %}
+              <form method="post" action="{% url 'plugins:netbox_faceplates:device_override' pk=object.pk face=f.face.face %}" class="d-inline">
+                {% csrf_token %}
+                <button type="submit" class="btn btn-sm btn-ghost-primary"><i class="mdi mdi-content-copy"></i> {% trans "Own layout for this device" %}</button>
+              </form>
+            {% endif %}
+          {% elif f.add_url %}
+            <a href="{{ f.add_url }}" class="btn btn-sm btn-ghost-primary"><i class="mdi mdi-plus-thick"></i> {% trans "Add layout" %}</a>
+          {% endif %}
+        </span>
+      {% endfor %}
+    </div>
+  </div>
+  <div class="card-body">
+    {% for f in faces %}
+      <div class="nbf-face-wrap{% if not forloop.first %} d-none{% endif %}" data-face="{{ forloop.counter0 }}">
+        <div class="nbf-stage">
+          {{ f.svg }}
+          <div class="nbf-hovercard card d-none" role="dialog"></div>
+        </div>
+        {% if f.unplaced %}
+          <div class="small text-muted mt-2">
+            {% trans "Not placed in this layout" %}:
+            {% for item in f.unplaced %}<span class="badge text-bg-secondary me-1">{{ item.name }}</span>{% endfor %}
+          </div>
+        {% endif %}
+        <div class="nbf-counts small text-muted mt-2">
+          {% blocktrans with c=f.counts.connected p=f.counts.planned n=f.counts.free d=f.counts.disabled %}{{ c }} connected, {{ p }} planned, {{ n }} free, {{ d }} disabled{% endblocktrans %}
+        </div>
+      </div>
+    {% endfor %}
+    <div class="nbf-legend mt-3">
+      <span><i class="nbf-swatch" style="background:#5ee07a;border-color:#1d6b35"></i>{% trans "Connected" %}</span>
+      <span><i class="nbf-swatch" style="background:#08090b"></i>{% trans "Not connected" %}</span>
+      <span><i class="nbf-swatch" style="background:#f59f00"></i>{% trans "Planned or decommissioning cable" %}</span>
+      <span><i class="nbf-swatch nbf-swatch-disabled"></i>{% trans "Interface disabled" %}</span>
+      <span><i class="nbf-swatch" style="background:#1f9d55"></i>{% trans "APC adapter" %}</span>
+      <span><i class="nbf-swatch" style="background:#2557b8"></i>{% trans "UPC adapter" %}</span>
+    </div>
+  </div>
+</div>
+{{ cards|json_script:"nbf-cards" }}
+{% faceplate_strings as nbf_strings %}{{ nbf_strings|json_script:"nbf-strings" }}
+<script src="{% faceplate_asset 'faceplate.js' %}"></script>

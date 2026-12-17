@@ -1,0 +1,131 @@
+"""
+The plugin's two tables.
+
+FaceplateLayout says how one face (front or rear) of a device type, or of a
+single device, is drawn: either automatically from a few settings, or
+manually from port areas placed over a picture. PortPlacement holds those
+areas.
+
+Ports are matched by kind and name, never by foreign key: a device type's
+templates and every device's real ports share names, so one layout fits
+all devices of the type, and no NetBox row is referenced.
+"""
+from django.contrib.postgres.fields import ArrayField
+from django.core.exceptions import ValidationError
+from django.core.validators import MaxValueValidator, MinValueValidator
+from django.db import models
+from django.db.models import Q
+from django.urls import reverse
+from django.utils.translation import gettext_lazy as _
+
+from netbox.models import NetBoxModel
+
+from .choices import FaceChoices, FlowChoices, ModeChoices, NumberingChoices, PortKindChoices
+
+
+def layout_image_path(instance, filename):
+    return f'faceplates/{filename}'
+
+
+class FaceplateLayout(NetBoxModel):
+    # Exactly one of these two is set (see the check constraint below).
+    device_type = models.ForeignKey(
+        to='dcim.DeviceType', on_delete=models.CASCADE, related_name='+', blank=True, null=True,
+        verbose_name=_('device type'), help_text=_('Layout for every device of this type'),
+    )
+    device = models.ForeignKey(
+        to='dcim.Device', on_delete=models.CASCADE, related_name='+', blank=True, null=True,
+        verbose_name=_('device'), help_text=_("This device only, instead of its type's layout"),
+    )
+    face = models.CharField(verbose_name=_('face'), max_length=10, choices=FaceChoices, default=FaceChoices.FRONT)
+    mode = models.CharField(verbose_name=_('mode'), max_length=10, choices=ModeChoices, default=ModeChoices.AUTO)
+    image = models.ImageField(
+        verbose_name=_('picture'), upload_to=layout_image_path, blank=True,
+        help_text=_("Manual layouts: the picture ports are placed on. Empty: the device type's own picture."),
+    )
+
+    # Auto layout settings. Empty means "work it out".
+    rows = models.PositiveSmallIntegerField(
+        verbose_name=_('rows'), blank=True, null=True, validators=[MinValueValidator(1), MaxValueValidator(12)],
+        help_text=_('Rows of ports in each block. Empty: as few as fit.'),
+    )
+    flow = models.CharField(verbose_name=_('flow'), max_length=12, choices=FlowChoices, default=FlowChoices.VERTICAL)
+    group_size = models.PositiveSmallIntegerField(
+        verbose_name=_('group size'), blank=True, null=True, validators=[MinValueValidator(1), MaxValueValidator(96)],
+        help_text=_('A gap after every this many ports, e.g. 8 on a 48-port switch. Empty: no gaps.'),
+    )
+    numbering_start = models.CharField(
+        verbose_name=_('numbering starts'), max_length=10, choices=NumberingChoices, default=NumberingChoices.TOP,
+        help_text=_('Where port 1 sits in each column.'),
+    )
+    port_kinds = ArrayField(
+        base_field=models.CharField(max_length=20, choices=PortKindChoices), blank=True, default=list,
+        verbose_name=_('port kinds'),
+        help_text=_('What this face shows. Empty: the plugin defaults for the face.'),
+    )
+    description = models.CharField(verbose_name=_('description'), max_length=200, blank=True)
+
+    class Meta:
+        ordering = ('device_type', 'device', 'face')
+        verbose_name = _('faceplate layout')
+        verbose_name_plural = _('faceplate layouts')
+        constraints = (
+            models.CheckConstraint(
+                condition=Q(device_type__isnull=False, device__isnull=True)
+                | Q(device_type__isnull=True, device__isnull=False),
+                name='netbox_faceplates_layout_one_owner',
+                violation_error_message=_('Choose either a device type or a device.'),
+            ),
+            models.UniqueConstraint(
+                fields=('device_type', 'face'), condition=Q(device_type__isnull=False),
+                name='netbox_faceplates_layout_unique_type_face',
+                violation_error_message=_('This device type already has a layout for this face.'),
+            ),
+            models.UniqueConstraint(
+                fields=('device', 'face'), condition=Q(device__isnull=False),
+                name='netbox_faceplates_layout_unique_device_face',
+                violation_error_message=_('This device already has a layout for this face.'),
+            ),
+        )
+
+    def __str__(self):
+        return f'{self.owner} ({self.get_face_display().lower()})'
+
+    def get_absolute_url(self):
+        return reverse('plugins:netbox_faceplates:faceplatelayout', args=[self.pk])
+
+    @property
+    def owner(self):
+        return self.device or self.device_type
+
+    @property
+    def device_type_for_images(self):
+        """The device type whose picture and size this layout uses."""
+        return self.device.device_type if self.device_id else self.device_type
+
+    def clean(self):
+        super().clean()
+        if bool(self.device_type_id) == bool(self.device_id):
+            raise ValidationError(_('Choose either a device type or a device.'))
+
+
+class PortPlacement(models.Model):
+    """Where one port sits in a manual layout, as fractions (0-1) of the face."""
+    layout = models.ForeignKey(to=FaceplateLayout, on_delete=models.CASCADE, related_name='placements')
+    kind = models.CharField(verbose_name=_('kind'), max_length=20, choices=PortKindChoices)
+    name = models.CharField(verbose_name=_('port name'), max_length=64)
+    x = models.FloatField(validators=[MinValueValidator(0), MaxValueValidator(1)])
+    y = models.FloatField(validators=[MinValueValidator(0), MaxValueValidator(1)])
+    width = models.FloatField(validators=[MinValueValidator(0), MaxValueValidator(1)])
+    height = models.FloatField(validators=[MinValueValidator(0), MaxValueValidator(1)])
+
+    class Meta:
+        ordering = ('layout', 'kind', 'name')
+        verbose_name = _('port placement')
+        verbose_name_plural = _('port placements')
+        constraints = (
+            models.UniqueConstraint(fields=('layout', 'kind', 'name'), name='netbox_faceplates_placement_unique'),
+        )
+
+    def __str__(self):
+        return f'{self.kind} {self.name}'

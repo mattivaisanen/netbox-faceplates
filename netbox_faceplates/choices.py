@@ -1,0 +1,67 @@
+from django.utils.translation import gettext_lazy as _
+
+from utilities.choices import ChoiceSet
+
+
+class FaceChoices(ChoiceSet):
+    FRONT = 'front'
+    REAR = 'rear'
+
+    CHOICES = (
+        (FRONT, _('Front')),
+        (REAR, _('Rear')),
+    )
+
+
+class ModeChoices(ChoiceSet):
+    AUTO = 'auto'
+    MANUAL = 'manual'
+
+    CHOICES = (
+        (AUTO, _('Auto')),
+        (MANUAL, _('Manual')),
+    )
+
+
+class FlowChoices(ChoiceSet):
+    # Vertical: port 1 above port 2 (how most switches and patch panels number).
+    VERTICAL = 'vertical'
+    HORIZONTAL = 'horizontal'
+
+    CHOICES = (
+        (VERTICAL, _('Vertical (1 over 2)')),
+        (HORIZONTAL, _('Horizontal (along the row)')),
+    )
+
+
+class NumberingChoices(ChoiceSet):
+    TOP = 'top'
+    BOTTOM = 'bottom'
+
+    CHOICES = (
+        (TOP, _('Top')),
+        (BOTTOM, _('Bottom')),
+    )
+
+
+class PortKindChoices(ChoiceSet):
+    """The physical things a faceplate can show, named like NetBox's models."""
+    INTERFACE = 'interface'
+    FRONTPORT = 'frontport'
+    REARPORT = 'rearport'
+    CONSOLEPORT = 'consoleport'
+    CONSOLESERVERPORT = 'consoleserverport'
+    POWERPORT = 'powerport'
+    POWEROUTLET = 'poweroutlet'
+    MODULEBAY = 'modulebay'
+
+    CHOICES = (
+        (INTERFACE, _('Interface')),
+        (FRONTPORT, _('Front port')),
+        (REARPORT, _('Rear port')),
+        (CONSOLEPORT, _('Console port')),
+        (CONSOLESERVERPORT, _('Console server port')),
+        (POWERPORT, _('Power port')),
+        (POWEROUTLET, _('Power outlet')),
+        (MODULEBAY, _('Module bay')),
+    )

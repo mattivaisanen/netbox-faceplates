@@ -1,0 +1,46 @@
+"""Auto layout is a pure function: these run without any NetBox data."""
+from django.test import SimpleTestCase
+
+from netbox_faceplates.autolayout import Settings, auto_layout
+from netbox_faceplates.connectors import EAR_WIDTH, FACE_WIDTH
+from netbox_faceplates.ports import PortInfo
+
+
+def ports(kind, port_type, names):
+    return [PortInfo(kind=kind, name=name, type=port_type) for name in names]
+
+
+class AutoLayoutTest(SimpleTestCase):
+    def test_patch_panel_gets_one_block_per_connector_type(self):
+        items = ports('frontport', 'lc-apc', [f'A{i}' for i in range(1, 11)])
+        items += ports('frontport', 'lc-upc', [f'B{i}' for i in range(1, 7)])
+        rects = auto_layout(items)
+        self.assertTrue(all(rects))
+        # LC adapters are duplex: port 1 above port 2, same column.
+        self.assertEqual(rects[0].x, rects[1].x)
+        self.assertLess(rects[0].y, rects[1].y)
+        # The UPC block starts to the right of the whole APC block, after a gap.
+        self.assertGreater(rects[10].x, rects[9].x + rects[9].w + 10)
+        # Everything stays between the rack ears.
+        self.assertGreaterEqual(min(r.x for r in rects), EAR_WIDTH)
+        self.assertLessEqual(max(r.x + r.w for r in rects), FACE_WIDTH - EAR_WIDTH)
+
+    def test_switch_groups_and_bottom_numbering(self):
+        items = ports('interface', '1000base-t', [f'1/1/{i}' for i in range(1, 49)])
+        rects = auto_layout(items, Settings(rows=2, group_size=8, numbering_start='bottom'))
+        # Bottom numbering: port 1 below port 2.
+        self.assertGreater(rects[0].y, rects[1].y)
+        # A wider step between port 8's column and port 9's than between port 6's and 7's.
+        normal = rects[6].x - rects[4].x
+        group_gap = rects[8].x - rects[6].x
+        self.assertGreater(group_gap, normal)
+
+    def test_module_ports_sit_inside_their_bay(self):
+        items = ports('interface', '1000base-t', ['1', '2'])
+        items.append(PortInfo(kind='modulebay', name='Bay 1', status='connected'))
+        items += [PortInfo(kind='interface', name=f'Bay1/{i}', type='100gbase-x-qsfp28', bay='Bay 1') for i in (1, 2)]
+        rects = auto_layout(items)
+        bay = rects[2]
+        for rect in rects[3:]:
+            self.assertGreaterEqual(rect.x, bay.x)
+            self.assertLessEqual(rect.x + rect.w, bay.x + bay.w + 0.01)
