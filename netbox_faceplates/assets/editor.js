@@ -300,7 +300,11 @@
       var frame = document.createElement('div');
       frame.className = 'nbf-frame' + (blockActive() ? ' nbf-frame-block' : '');
       pct(frame, b.x1, b.y1, b.x2 - b.x1, b.y2 - b.y1);
-      [['e', t('Drag to spread the columns')], ['s', t('Drag to spread the rows')]].forEach(function (edge) {
+      // Only offer an edge when there is spacing to change on that axis.
+      var columns = distinct(placed.map(function (k) { return areas[k].x; })).length;
+      var rowCount = distinct(placed.map(function (k) { return areas[k].y; })).length;
+      [['e', t('Drag to spread the columns'), columns > 1], ['s', t('Drag to spread the rows'), rowCount > 1]].forEach(function (edge) {
+        if (!edge[2]) return;
         var h = document.createElement('span');
         h.className = 'nbf-edge nbf-edge-' + edge[0];
         h.dataset.drag = edge[0];
@@ -491,7 +495,8 @@
       if (d.mode === 'move') {
         a.x = o.x + dx; a.y = o.y + dy;
       } else if (d.mode === 'size') {
-        a.w = Math.max(0.002, o.w + dx); a.h = Math.max(0.01, o.h + dy);
+        // Every selected port gets the size of the one with the handle: one size, not a delta each.
+        a.w = Math.max(0.002, d.orig[0].w + dx); a.h = Math.max(0.01, d.orig[0].h + dy);
       } else if (d.mode === 'e') {
         var spanX = Math.max(...d.orig.map(function (q) { return q.x; })) - b.x1;
         if (spanX > 0) a.x = b.x1 + (o.x - b.x1) * Math.max(0, spanX + dx) / spanX;

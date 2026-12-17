@@ -67,7 +67,7 @@
 .nbf-area.nbf-selected { background: rgba(245, 159, 0, .55); border: 2px solid #ffd27a; }
 .nbf-handle {
   position: absolute; right: -5px; bottom: -5px; width: 9px; height: 9px;
-  background: #fff; border: 1px solid var(--tblr-primary, #1c64b8); cursor: nwse-resize;
+  background: #fff; border: 1px solid var(--tblr-primary, #1c64b8); cursor: nwse-resize; z-index: 5;
 }
 
 /* Frame around a multi-port selection; its right and bottom edges stretch the gaps. */
