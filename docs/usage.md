@@ -98,7 +98,8 @@ click or drag on the picture. Other tools:
   the selection. Shift-click in the list selects a range.
 - Drag a selection to move it; arrow keys nudge it (with Shift, further);
   Delete removes it; Ctrl+Z undoes; Esc clears the selection.
-- **Zoom** enlarges the picture for small ports.
+- The scroll wheel zooms around the pointer; drag with the middle button, or
+  with Space held, to pan. **Fit** shows the whole picture again.
 - **Start from auto layout** fills every port from the auto layout, as a
   starting point.
 - **Save layout** saves all areas at once.

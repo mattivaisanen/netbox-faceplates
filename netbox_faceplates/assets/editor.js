@@ -26,7 +26,8 @@
  * Other tools: click or drag on empty picture to place a single port; drag
  * on empty picture with nothing to place to select areas with a box;
  * Ctrl/Shift-click to add to the selection; arrow keys nudge (Shift: more);
- * Delete removes; Ctrl+Z undoes; Esc clears the selection.
+ * Delete removes; Ctrl+Z undoes; Esc clears the selection. The scroll wheel
+ * zooms; the middle button, or Space held, drags to pan.
  */
 (function () {
   'use strict';
@@ -664,10 +665,53 @@
   $('nbf-remove').addEventListener('click', removeSelected);
   $('nbf-undo').addEventListener('click', undo);
 
-  // Zoom: a wider canvas inside a scrolling box, for small ports on a big picture.
-  $('nbf-zoom').addEventListener('change', function (e) {
-    canvas.style.width = Number(e.target.value) * 100 + '%';
+  // Zoom: the scroll wheel makes the canvas wider (up to 8x) inside a scrolling
+  // box, keeping the point under the pointer in place. Pan by dragging with the
+  // middle button, or with Space held. Areas are stored as fractions, so zoom
+  // never changes them.
+  var scroller = canvas.parentElement, zoom = 1, MAX_ZOOM = 8, spaceDown = false, panning = null;
+  function setZoom(value, clientX, clientY) {
+    var box = scroller.getBoundingClientRect(), r = canvas.getBoundingClientRect();
+    var cx = clientX === undefined ? box.left + box.width / 2 : clientX;
+    var cy = clientY === undefined ? box.top + box.height / 2 : clientY;
+    var fx = (cx - r.left) / r.width, fy = (cy - r.top) / r.height;
+    zoom = Math.min(MAX_ZOOM, Math.max(1, value));
+    canvas.style.width = zoom * 100 + '%';
+    var r2 = canvas.getBoundingClientRect();
+    scroller.scrollLeft += r2.left + fx * r2.width - cx;
+    scroller.scrollTop += r2.top + fy * r2.height - cy;
+    $('nbf-zoom-level').textContent = Math.round(zoom * 100) + '%';
+  }
+  scroller.addEventListener('wheel', function (e) {
+    e.preventDefault();
+    setZoom(zoom * (e.deltaY < 0 ? 1.25 : 1 / 1.25), e.clientX, e.clientY);
+  }, { passive: false });
+  $('nbf-zoom-reset').addEventListener('click', function () { setZoom(1); });
+
+  document.addEventListener('keydown', function (e) {
+    if (e.code === 'Space' && !e.target.closest('input, select, textarea, button')) {
+      spaceDown = true;
+      scroller.classList.add('nbf-pan-ready');
+      e.preventDefault();
+    }
   });
+  document.addEventListener('keyup', function (e) {
+    if (e.code === 'Space') { spaceDown = false; scroller.classList.remove('nbf-pan-ready'); }
+  });
+  // Capture phase, so a pan never starts a move or a box selection on the canvas.
+  scroller.addEventListener('pointerdown', function (e) {
+    if (e.button !== 1 && !(e.button === 0 && spaceDown)) return;
+    panning = { x: e.clientX, y: e.clientY, left: scroller.scrollLeft, top: scroller.scrollTop };
+    scroller.setPointerCapture(e.pointerId);
+    e.stopPropagation();
+    e.preventDefault();
+  }, true);
+  scroller.addEventListener('pointermove', function (e) {
+    if (!panning) return;
+    scroller.scrollLeft = panning.left - (e.clientX - panning.x);
+    scroller.scrollTop = panning.top - (e.clientY - panning.y);
+  });
+  scroller.addEventListener('pointerup', function () { panning = null; });
 
   $('nbf-auto').addEventListener('click', function () {
     if (Object.keys(areas).length && !window.confirm(t('Replace all placements with the auto layout?'))) return;
