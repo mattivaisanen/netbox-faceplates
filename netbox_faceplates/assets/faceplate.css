@@ -10,8 +10,9 @@
 
 /* Ports on the tab: pointer, a ring on hover and keyboard focus. */
 .nbf-port { cursor: pointer; outline: none; }
-.nbf-port:hover > *, .nbf-port:focus-visible > *, .nbf-port.nbf-active > * {
-  filter: drop-shadow(0 0 1.5px #fff) drop-shadow(0 0 3px var(--tblr-primary, #1c64b8));
+.nbf-ring { stroke: none; pointer-events: none; }
+.nbf-port:hover > .nbf-ring, .nbf-port:focus-visible > .nbf-ring, .nbf-port.nbf-active > .nbf-ring {
+  stroke: var(--tblr-primary, #1c64b8); stroke-width: 2.5;
 }
 
 .nbf-stage > .nbf-hovercard {
@@ -92,6 +93,7 @@
 .nbf-marquee { position: absolute; border: 1px dashed #fff; background: rgba(255, 255, 255, .12); pointer-events: none; }
 
 /* Preview on the device page */
+.nbf-preview a { display: block; }
 .nbf-preview svg.nbf-face { display: block; width: 100%; height: auto; border-radius: 2px; }
 
 /* Port numbers in the editor, beside the area like on the tab */

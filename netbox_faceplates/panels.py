@@ -30,21 +30,17 @@ class FaceplatePreviewPanel(Panel):
         device = ctx['object']
         request = context.get('request')
         user = getattr(request, 'user', None)
-        faces, cards = [], []
+        faces = []
         try:
-            # The front only: the preview is a quick look, the tab has both sides.
-            # With hover cards (and Connect cable), like the tab.
+            # The front only, as a plain picture: the preview is a quick look,
+            # the tab has both sides, hover cards and actions.
             if 'front' in layouts.faces_with_faceplate(device):
-                drawing = layouts.build_face('front', device=device, user=user, details=True)
-                faces.append(mark_safe(render.render(drawing, interactive=True)))
-                cards.append([item.card() for item, _rect in drawing.placed])
+                drawing = layouts.build_face('front', device=device, user=user, details=False)
+                faces.append(mark_safe(render.render(drawing)))
         except Exception:  # a preview must never break the device page
             logger.exception('Faceplate preview failed for device %s', device.pk)
         ctx['faces'] = faces
-        ctx['cards'] = cards
         ctx['tab_url'] = reverse('dcim:device_faceplate', args=[device.pk])
-        ctx['cable'] = {'add_url': reverse('dcim:cable_add'), 'return_url': request.path} \
-            if user is not None and user.has_perm('dcim.add_cable') else None
         return ctx
 
     def should_render(self, context):

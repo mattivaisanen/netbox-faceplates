@@ -100,11 +100,14 @@
   }
 
   var pinned = null; // a card opened by click or keyboard stays until closed
+  var active = null;  // the port whose card is showing
+  var built = new Map();  // card contents already built, per port (built once, reused on every hover)
 
   function hideAll() {
     pinned = null;
     document.querySelectorAll('.nbf-hovercard').forEach(function (c) { c.classList.add('d-none'); });
-    document.querySelectorAll('.nbf-port.nbf-active').forEach(function (p) { p.classList.remove('nbf-active'); });
+    if (active) active.classList.remove('nbf-active');
+    active = null;
   }
 
   function show(port, pin, event) {
@@ -114,9 +117,13 @@
     var stage = port.closest('.nbf-stage');
     var box = stage.querySelector('.nbf-hovercard');
     if (!card || !box) return;
-    document.querySelectorAll('.nbf-port.nbf-active').forEach(function (p) { p.classList.remove('nbf-active'); });
-    port.classList.add('nbf-active');
-    box.replaceChildren.apply(box, buildCard(card));
+    if (active !== port) {
+      if (active) active.classList.remove('nbf-active');
+      port.classList.add('nbf-active');
+      active = port;
+      if (!built.has(port)) built.set(port, buildCard(card));
+      box.replaceChildren.apply(box, built.get(port));
+    }
     box.classList.remove('d-none');
     // Just below the mouse pointer (below the port when opened from the keyboard),
     // kept inside the faceplate's width.
@@ -170,7 +177,8 @@
   }
 
   document.querySelectorAll('.nbf-port').forEach(function (port) {
-    port.addEventListener('mouseenter', function (e) { if (!pinned) show(port, false, e); });
+    // pointerenter fires once per port (mouseenter on SVG can lag behind fast moves in some browsers).
+    port.addEventListener('pointerenter', function (e) { if (!pinned && e.pointerType !== 'touch') show(port, false, e); });
     port.addEventListener('click', function (e) {
       e.stopPropagation();
       if (cable && (pickMode || e.ctrlKey || e.metaKey)) { togglePick(port); return; }
