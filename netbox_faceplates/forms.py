@@ -28,14 +28,17 @@ class FaceplateLayoutForm(NetBoxModelForm):
     fieldsets = (
         FieldSet('device_type', 'device', 'face', 'mode', 'description', 'tags', name=_('Layout')),
         FieldSet('image', name=_('Manual layout')),
-        FieldSet('rows', 'flow', 'group_size', 'adapter_ports', 'numbering_start', 'port_kinds', name=_('Auto layout')),
+        FieldSet(
+            'rows', 'flow', 'group_size', 'adapter_ports', 'expected_ports', 'numbering_start', 'port_kinds',
+            name=_('Auto layout'),
+        ),
     )
 
     class Meta:
         model = FaceplateLayout
         fields = (
             'device_type', 'device', 'face', 'mode', 'image', 'rows', 'flow', 'group_size', 'adapter_ports',
-            'numbering_start', 'port_kinds', 'description', 'tags',
+            'expected_ports', 'numbering_start', 'port_kinds', 'description', 'tags',
         )
 
     def clean_image(self):

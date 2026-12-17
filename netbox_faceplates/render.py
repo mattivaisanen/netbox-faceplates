@@ -32,6 +32,7 @@ CAGE_BODY = '#8a919b'
 EMPTY_FERRULE = '#f1f2f4'
 BAY_WITH_MODULE = '#3a3f47'
 BAY_EMPTY = '#1f2227'
+BLANK_COVER = '#353a42'  # blanking cover where the hardware has room for a port NetBox doesn't list
 
 
 def _darker(colour, factor=0.65):
@@ -156,6 +157,8 @@ def render(face, interactive=False, embed_picture=False):
     else:
         _plate(dwg, height)
 
+    for rect in face.blanks:
+        dwg.add(_blank(dwg, rect))
     for index, (item, rect) in enumerate(face.placed):
         if item.kind == PortKindChoices.MODULEBAY:
             element = _bay(dwg, item, rect)
@@ -168,6 +171,11 @@ def render(face, interactive=False, embed_picture=False):
             element = group
         dwg.add(element)
     return dwg.tostring()
+
+
+def _blank(dwg, rect):
+    """A blanking cover over a position with no port in NetBox. Neighbours touch, so a blank adapter reads as one."""
+    return dwg.rect((round(rect.x, 2), round(rect.y, 2)), (round(rect.w, 2), round(rect.h, 2)), fill=BLANK_COVER)
 
 
 def _plate(dwg, height):

@@ -60,6 +60,12 @@ class FaceplateLayout(NetBoxModel):
         help_text=_('Stack this many consecutive ports as one adapter, e.g. 2 for duplex LC (1 above 2). '
                     'Empty: single ports.'),
     )
+    expected_ports = models.PositiveSmallIntegerField(
+        verbose_name=_('expected ports'), blank=True, null=True,
+        validators=[MinValueValidator(1), MaxValueValidator(1000)],
+        help_text=_('How many ports the hardware has room for. Positions NetBox has no port for are drawn as blanks. '
+                    'Empty: only the ports in NetBox.'),
+    )
     numbering_start = models.CharField(
         verbose_name=_('numbering starts'), max_length=10, choices=NumberingChoices, default=NumberingChoices.TOP,
         help_text=_('Where port 1 sits in each column.'),

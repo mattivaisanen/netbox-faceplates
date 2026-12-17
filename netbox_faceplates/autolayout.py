@@ -17,13 +17,17 @@ How it places ports:
    Nothing is paired unless this is set.
 4. With no row count set, each block takes as few rows as let everything
    fit across the faceplate, shrinking a little rather than using one long row.
-5. Module bays become plates; an installed module's ports are laid out the
+5. "Expected ports" adds blank positions after the last port, so a panel
+   with only some adapters fitted still shows its full size.
+6. Spare width is shared out between the columns, so ports use the whole
+   panel like real hardware (up to a limit, so a few ports don't drift apart).
+7. Module bays become plates; an installed module's ports are laid out the
    same way inside their bay.
-6. Blocks are packed left to right, centred, and scaled down if they would
+8. Blocks are packed left to right, centred, and scaled down if they would
    still not fit between the rack ears.
 """
 import math
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 from .connectors import EAR_WIDTH, FACE_WIDTH, SHAPES, UNIT_HEIGHT
 
@@ -31,6 +35,7 @@ GROUP_GAP = 14  # extra space between groups inside a block
 BLOCK_GAP = 30  # space between blocks
 EDGE = 16  # space between the ears and the first or last port
 MARGIN_Y = 10  # space above and below the ports
+MAX_SPREAD = 2  # when spreading, a column gap grows by at most this many port widths
 EMPTY_BAY = (120, 60)  # size of an empty module bay plate
 BAY_PADDING = 8
 
@@ -53,6 +58,18 @@ class Settings:
     group_size: int = None
     numbering_start: str = 'top'
     adapter_ports: int = 1
+    expected_ports: int = None
+    spread: bool = True
+
+
+@dataclass
+class Blank:
+    """A position for a port the device could have but NetBox doesn't list (a blanking cover)."""
+    kind: str
+    type: str
+    shape: str
+    name: str = ''
+    bay: str = ''
 
 
 def face_height(u_height):
@@ -149,7 +166,7 @@ def _blocks(items):
     return list(blocks.items())
 
 
-def _layout_blocks(items, settings, max_width, max_height):
+def _layout_blocks(items, settings, max_width, max_height, spread=False):
     """
     Lay out items as side-by-side blocks inside max_width x max_height.
     Returns {item index: Rect} relative to the top left, and the overall size.
@@ -177,23 +194,53 @@ def _layout_blocks(items, settings, max_width, max_height):
     tried = [sizes_at(step) for step in range(steps)]
     sizes = next((c for c in tried if scale_of(c) >= 1.0), None) or max(tried, key=scale_of)
 
+    # Share spare width out between all column and block gaps (spread).
+    extra = 0
+    if spread and scale_of(sizes) >= 1.0:
+        total = sum(c[2] for c in sizes) + BLOCK_GAP * (len(sizes) - 1)
+        gaps = sum(math.ceil(math.ceil(len(ix) / c[0].ports) / c[1]) - 1 for (_k, ix), c in zip(blocks, sizes))
+        gaps += len(sizes) - 1
+        if gaps:
+            limit = MAX_SPREAD * min(c[0].width for c in sizes)
+            extra = min((max_width - total) / gaps, limit)
+
     rects, x, tallest = {}, 0, max(c[3] for c in sizes)
     for (_key, indexes), (unit, rows, _w, _h) in zip(blocks, sizes):
+        unit = replace(unit, gap_x=unit.gap_x + extra)
         placed, width, height = _place_block(unit, len(indexes), rows, settings)
         top = (tallest - height) / 2  # centre each block vertically
         for index, rect in zip(indexes, placed):
             rects[index] = rect.moved(x, top)
-        x += width + BLOCK_GAP
-    return rects, x - BLOCK_GAP, tallest
+        x += width + BLOCK_GAP + extra
+    return rects, x - BLOCK_GAP - extra, tallest
 
 
-def auto_layout(items, settings=None, u_height=1):
+def blanks_for(items, settings):
+    """
+    Blank positions to reach settings.expected_ports, shaped like the last
+    port outside a module bay (so they join its block), or generic ones.
+    """
+    bay_names = {item.name for item in items if item.kind == 'modulebay'}
+    plain = [item for item in items if item.kind != 'modulebay' and item.bay not in bay_names]
+    missing = (settings.expected_ports or 0) - len(plain)
+    if missing <= 0:
+        return []
+    last = plain[-1] if plain else None
+    like = Blank(last.kind, last.type, last.shape) if last else Blank('frontport', '', 'generic')
+    return [replace(like) for _ in range(missing)]
+
+
+def auto_layout(items, settings=None, u_height=1, blanks=None):
     """
     Positions for a faceplate. `items` are objects with kind, name, type,
     shape and bay (ports.PortInfo); module bays have kind 'modulebay'.
     Returns a list with a Rect (faceplate units) or None for each item.
+    Pass a list as `blanks` to get the Rects of blank positions
+    ("Expected ports") appended to it.
     """
     settings = settings or Settings()
+    extra = blanks_for(items, settings)
+    items = list(items) + extra
     height = face_height(u_height)
     max_width = FACE_WIDTH - 2 * (EAR_WIDTH + EDGE)
     max_height = height - 2 * MARGIN_Y
@@ -203,7 +250,8 @@ def auto_layout(items, settings=None, u_height=1):
     bays = [i for i, item in enumerate(items) if item.kind == 'modulebay']
 
     # Ports outside module bays, as blocks.
-    rects, width, tallest = _layout_blocks([items[i] for i in plain], settings, max_width, max_height)
+    spread = settings.spread and not bays  # module bays need the room themselves
+    rects, width, tallest = _layout_blocks([items[i] for i in plain], settings, max_width, max_height, spread)
     parts = [(rects, plain, width, tallest)] if plain else []
 
     # Each module bay is a plate, with its module's ports inside.
@@ -223,7 +271,7 @@ def auto_layout(items, settings=None, u_height=1):
 
     result = [None] * len(items)
     if not parts:
-        return result
+        return result[:len(items) - len(extra)]
     total = sum(p[2] for p in parts) + BLOCK_GAP * (len(parts) - 1)
     tallest = max(p[3] for p in parts)
     scale = min(1.0, max_width / total if total else 1, max_height / tallest if tallest else 1)
@@ -234,6 +282,10 @@ def auto_layout(items, settings=None, u_height=1):
             if local in rects:
                 result[index] = rects[local].moved(x, top, scale)
         x += (width + BLOCK_GAP) * scale
+    if extra:
+        if blanks is not None:
+            blanks.extend(rect for rect in result[-len(extra):] if rect is not None)
+        result = result[:-len(extra)]
     return result
 
 

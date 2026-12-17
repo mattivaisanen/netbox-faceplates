@@ -14,8 +14,12 @@ class AutoLayoutTest(SimpleTestCase):
     def test_patch_panel_gets_one_block_per_connector_type(self):
         items = ports('frontport', 'lc-apc', [f'A{i}' for i in range(1, 11)])
         items += ports('frontport', 'lc-upc', [f'B{i}' for i in range(1, 7)])
-        rects = auto_layout(items, Settings(adapter_ports=2))
+        blanks = []
+        rects = auto_layout(items, Settings(adapter_ports=2, expected_ports=24), blanks=blanks)
         self.assertTrue(all(rects))
+        # Expected ports: 8 blank positions after the last port.
+        self.assertEqual(len(blanks), 8)
+        self.assertGreater(blanks[0].x, rects[-1].x)
         # Duplex adapters: port 1 above port 2, port 3 below them, in the same column.
         self.assertEqual(rects[0].x, rects[1].x)
         self.assertLess(rects[0].y, rects[1].y)

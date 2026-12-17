@@ -9,6 +9,8 @@ New:
 Fixed:
 - Faceplate tab takes less room: one slim row with the side switch, a legend of only what this side shows (with counts), and layout actions in a small menu.
 - Hover card opens under the mouse pointer.
+- "Expected ports" auto layout setting: positions without a port in NetBox are drawn as blank covers.
+- Auto layouts spread ports across the full panel width.
 - "Ports per adapter" auto layout setting: stacks consecutive ports as one adapter (e.g. 2 for duplex fibre), adapters filling columns top to bottom.
 
 ## 0.1.0

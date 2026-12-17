@@ -21,8 +21,8 @@ class FaceplateLayoutSerializer(NetBoxModelSerializer):
         model = FaceplateLayout
         fields = (
             'id', 'url', 'display_url', 'display', 'device_type', 'device', 'face', 'mode', 'image', 'rows', 'flow',
-            'group_size', 'adapter_ports', 'numbering_start', 'port_kinds', 'description', 'tags', 'custom_fields',
-            'created', 'last_updated',
+            'group_size', 'adapter_ports', 'expected_ports', 'numbering_start', 'port_kinds', 'description', 'tags',
+            'custom_fields', 'created', 'last_updated',
         )
         brief_fields = ('id', 'url', 'display', 'device_type', 'device', 'face', 'mode')
 

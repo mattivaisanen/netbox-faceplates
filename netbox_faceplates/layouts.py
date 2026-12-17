@@ -30,6 +30,8 @@ class Face:
     placed: list = field(default_factory=list)
     # Ports of a manual layout that have no position yet.
     unplaced: list = field(default_factory=list)
+    # Rects of blank positions (auto layouts with "Expected ports").
+    blanks: list = field(default_factory=list)
 
 
 def default_kinds(face):
@@ -54,7 +56,7 @@ def settings_of(layout):
         return autolayout.Settings()
     return autolayout.Settings(
         rows=layout.rows, flow=layout.flow, group_size=layout.group_size, numbering_start=layout.numbering_start,
-        adapter_ports=layout.adapter_ports or 1,
+        adapter_ports=layout.adapter_ports or 1, expected_ports=layout.expected_ports,
     )
 
 
@@ -79,7 +81,7 @@ def build_face(face, device=None, device_type=None, layout=None, user=None, deta
         result.picture = picture_of(layout, device_type, face)
         _place_manual(result, items, layout)
     else:
-        rects = autolayout.auto_layout(items, settings_of(layout), device_type.u_height)
+        rects = autolayout.auto_layout(items, settings_of(layout), device_type.u_height, blanks=result.blanks)
         result.placed = [(item, rect) for item, rect in zip(items, rects) if rect is not None]
     # Bays first, so the ports of their modules are drawn on top of them.
     result.placed.sort(key=lambda pair: pair[0].kind != PortKindChoices.MODULEBAY)

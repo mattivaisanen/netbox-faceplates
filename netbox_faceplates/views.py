@@ -134,8 +134,8 @@ class DeviceOverrideView(ConditionalLoginRequiredMixin, View):
         with transaction.atomic():
             layout = FaceplateLayout(device=device, face=face)
             if source is not None:
-                copied = ('mode', 'rows', 'flow', 'group_size', 'adapter_ports', 'numbering_start', 'port_kinds',
-                          'description')
+                copied = ('mode', 'rows', 'flow', 'group_size', 'adapter_ports', 'expected_ports', 'numbering_start',
+                          'port_kinds', 'description')
                 for name in copied:
                     setattr(layout, name, getattr(source, name))
                 if source.image:
