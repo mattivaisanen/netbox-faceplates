@@ -13,7 +13,7 @@ Fixed:
 - Editor port list: long names end in an ellipsis (full name on hover), type on its own line.
 - Faceplate tab: scroll-wheel zoom with drag to pan.
 - Editor: full width with the port list below; Bulk and Manual modes; All of this type; port gap fields; placed ports re-form a block; clearer selection.
-- Editor: place ports as a block (select by type, rows, groups), stretch its spacing from the frame edges, adjustable group gap; box select, undo, zoom; ports of one type share one size.
+- Editor: place ports as a block (select by type, rows, groups), stretch its spacing from the frame edges, adjustable group gap; box select, undo, zoom; ports of one type share one size in Bulk mode (Manual resizes only the selection).
 - "Expected ports" auto layout setting: positions without a port in NetBox are drawn as blank covers, in place when port names carry the position.
 - Auto layouts keep connectors of one shape on one grid (e.g. LC/APC and LC/UPC), with no gap between types.
 - Auto layouts spread ports across the full panel width.

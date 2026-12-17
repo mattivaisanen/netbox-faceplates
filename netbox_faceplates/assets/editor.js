@@ -15,8 +15,9 @@
  *   5. Fine-tune the group gap and port size in the fields, then place the
  *      odd ports (uplinks, console) one by one.
  *
- * Ports of the same type always share one size: resizing one resizes all of
- * them, and a newly placed port takes the size its type already has.
+ * In Bulk mode ports of the same type share one size: resizing one resizes
+ * all of them, and a newly placed port takes the size its type already has.
+ * In Manual mode a resize changes only the selected ports.
  *
  * Two modes: Bulk (default) selects every port of a type with one click, so
  * moves, stretching and gaps act on the whole set; Manual selects single
@@ -103,13 +104,13 @@
 
   // The size ports of this type already have, if any is placed.
   function sizeOfType(k) {
-    var type = typeByKey[k];
+    var type = mode === 'bulk' && typeByKey[k];
     var same = type && order.filter(function (o) { return o !== k && areas[o] && typeByKey[o] === type; })[0];
     return same ? { w: areas[same].w, h: areas[same].h } : null;
   }
   // Give every placed port of the same type as `k` its size (blocks follow too).
   function shareSize(k) {
-    var type = typeByKey[k], a = areas[k];
+    var type = mode === 'bulk' && typeByKey[k], a = areas[k];
     if (!type || !a) return;
     order.forEach(function (o) {
       if (o !== k && areas[o] && typeByKey[o] === type) { areas[o].w = a.w; areas[o].h = a.h; keepInside(areas[o]); }
@@ -281,7 +282,8 @@
       pct(node, a.x, a.y, a.w, a.h);
       node.title = nameOf(k);
       node.dataset.key = k;
-      if (selection.length === 1 && isSelected(k)) {
+      // One resize handle, on the first selected port; it resizes every selected port.
+      if (k === placedSelection()[0]) {
         var handle = document.createElement('span');
         handle.className = 'nbf-handle';
         handle.dataset.drag = 'size';
@@ -424,7 +426,7 @@
       var k = areaNode.dataset.key;
       if (e.ctrlKey || e.metaKey || e.shiftKey) { clickPort(k, e); return; }
       // Bulk: the whole type; Manual: just this port (a drag then moves only it).
-      if (mode === 'manual') setSelection([k]);
+      if (mode === 'manual' && !(handle === 'size' && isSelected(k))) setSelection([k]);
       else if (!isSelected(k)) setSelection(sameType(k, true));
       snapshot();
       var keys = placedSelection();

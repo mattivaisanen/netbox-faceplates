@@ -91,8 +91,9 @@ A row of identical ports is placed as one block:
 Then place the remaining ports one at a time: pick one in the list and
 click or drag on the picture. Other tools:
 
-- Ports of the same type always share one size. Resizing one (corner
-  handle, or Width/Height) resizes all of them.
+- Resize with the corner handle on the first selected port, or Width and
+  Height. In Bulk mode ports of one type share one size, so resizing one
+  resizes all of them; in Manual mode only the selected ports change.
 - Drag on empty picture to select areas with a box; Shift or Ctrl adds to
   the selection. Shift-click in the list selects a range.
 - Drag a selection to move it; arrow keys nudge it (with Shift, further);
