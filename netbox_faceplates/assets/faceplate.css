@@ -2,6 +2,8 @@
 
 .nbf-stage { position: relative; max-width: 1100px; }
 .nbf-stage > svg.nbf-face { display: block; width: 100%; height: auto; border-radius: 2px; }
+.nbf-stage.nbf-zoomed > svg.nbf-face { cursor: grab; }
+.nbf-zoom-reset { position: absolute; top: 4px; right: 4px; padding: 0 .35rem; opacity: .85; }
 
 /* Ports on the tab: pointer, a ring on hover and keyboard focus. */
 .nbf-port { cursor: pointer; outline: none; }
@@ -38,13 +40,16 @@
 }
 
 /* Layout editor */
-.nbf-editor { display: flex; flex-wrap: wrap; gap: 1rem; align-items: flex-start; }
-.nbf-editor-list { flex: 1 1 220px; max-width: 280px; }
-.nbf-editor-list .list-group { max-height: 60vh; overflow-y: auto; }
+.nbf-editor { display: flex; flex-direction: column; gap: 1rem; }
+/* Port list under the editor, in columns */
+.nbf-editor-list .list-group {
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); max-height: 40vh; overflow-y: auto;
+}
 .nbf-editor-list .list-group-item { display: flex; justify-content: space-between; gap: .5rem; cursor: pointer; padding: .35rem .75rem; }
 .nbf-editor-list .list-group-item[hidden] { display: none; }
+.nbf-editor-list .list-group-item.nbf-chosen { background: rgba(245, 159, 0, .25); font-weight: 600; }
 .nbf-editor-list .list-group-item.nbf-placed { color: var(--tblr-secondary, #566070); }
-.nbf-editor-main { flex: 999 1 600px; min-width: 0; }
+.nbf-editor-main { min-width: 0; }
 .nbf-canvas {
   position: relative; width: 100%; background: #24282e center / 100% 100% no-repeat;
   user-select: none; touch-action: none; cursor: crosshair; border-radius: 2px;
@@ -54,7 +59,8 @@
   border: 1.5px solid #6fb0f7; cursor: move;
 }
 .nbf-area.nbf-bay { background: transparent; border-style: dashed; border-color: #9cc5f5; }
-.nbf-area.nbf-selected { border: 2px solid #fff; box-shadow: 0 0 0 2px var(--tblr-primary, #1c64b8); }
+/* Selected ports stand out in amber, so a whole selected type is obvious. */
+.nbf-area.nbf-selected { background: rgba(245, 159, 0, .55); border: 2px solid #ffd27a; }
 .nbf-handle {
   position: absolute; right: -5px; bottom: -5px; width: 9px; height: 9px;
   background: #fff; border: 1px solid var(--tblr-primary, #1c64b8); cursor: nwse-resize;
@@ -66,10 +72,10 @@
   position: absolute; box-sizing: content-box; margin: -4px; padding: 3px;
   border: 1px dashed #fff; pointer-events: none;
 }
-.nbf-frame.nbf-frame-block { border-style: solid; border-color: var(--tblr-warning, #f59f00); }
+.nbf-frame.nbf-frame-block { border: 2px solid var(--tblr-warning, #f59f00); }
 .nbf-edge { position: absolute; pointer-events: auto; background: #fff; border: 1px solid var(--tblr-primary, #1c64b8); }
-.nbf-edge-e { right: -5px; top: 50%; width: 8px; height: 24px; margin-top: -12px; cursor: ew-resize; }
-.nbf-edge-s { bottom: -5px; left: 50%; width: 24px; height: 8px; margin-left: -12px; cursor: ns-resize; }
+.nbf-edge-e { right: -7px; top: 50%; width: 12px; height: 30px; margin-top: -15px; cursor: ew-resize; }
+.nbf-edge-s { bottom: -7px; left: 50%; width: 30px; height: 12px; margin-left: -15px; cursor: ns-resize; }
 .nbf-marquee { position: absolute; border: 1px dashed #fff; background: rgba(255, 255, 255, .12); pointer-events: none; }
 
 /* Preview on the device page */

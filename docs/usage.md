@@ -71,16 +71,22 @@ so the ports use the whole panel. Settings:
 Set **Mode** to *Manual*. The picture is the device type's front or rear
 image unless you upload another one (PNG, JPEG, GIF or WebP).
 
-In the editor, a row of identical ports is placed as one block:
+The editor has two modes. In **Bulk** (the default) a click on a port, in
+the list or on the picture, selects every port of its type, so moving,
+stretching and gaps act on all of them. In **Manual** a click selects one
+port. **All of this type** widens any selection to its whole type.
 
-1. **Select type…** selects every port of that type (Ctrl-click a port in
-   the list to leave it out, e.g. a management port).
+A row of identical ports is placed as one block:
+
+1. Click one of the ports in Bulk mode, or pick its type under **Select**.
+   Ctrl-click a port to leave it out, e.g. a management port.
 2. Set **Rows**, **Order** and **Group size** (e.g. 12), then
    **Place as block**.
 3. Drag the block until port 1 sits on the picture's port 1.
 4. Drag the frame's right edge until the last column lines up, and its
    bottom edge until the last row does. Only the spacing changes.
-5. Adjust **Group gap** until the groups line up too.
+5. Adjust **Group gap** until the groups line up, and **Port gap** (↔ and ↕)
+   for the space between neighbouring ports.
 
 Then place the remaining ports one at a time: pick one in the list and
 click or drag on the picture. Other tools:
@@ -96,9 +102,11 @@ click or drag on the picture. Other tools:
   starting point.
 - **Save layout** saves all areas at once.
 
-A block keeps its rows, groups and gap only until the editor is closed.
-Afterwards, select its ports again and the frame's edges still stretch the
-spacing evenly.
+Ports placed earlier become a block again when selected: rows, spacing,
+groups and gaps are read from where they are.
+
+On the Faceplate tab, the scroll wheel zooms into the faceplate, dragging
+pans, and a double click or the reset button shows all of it again.
 
 Positions are stored as fractions of the picture, so a different picture
 size keeps them in place.

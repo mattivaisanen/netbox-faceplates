@@ -9,6 +9,8 @@ New:
 Fixed:
 - Faceplate tab takes less room: one slim row with the side switch, a legend of only what this side shows (with counts), and layout actions in a small menu.
 - Hover card opens under the mouse pointer.
+- Faceplate tab: scroll-wheel zoom with drag to pan.
+- Editor: full width with the port list below; Bulk and Manual modes; All of this type; port gap fields; placed ports re-form a block; clearer selection.
 - Editor: place ports as a block (select by type, rows, groups), stretch its spacing from the frame edges, adjustable group gap; box select, undo, zoom; ports of one type share one size.
 - "Expected ports" auto layout setting: positions without a port in NetBox are drawn as blank covers, in place when port names carry the position.
 - Auto layouts keep connectors of one shape on one grid (e.g. LC/APC and LC/UPC), with no gap between types.

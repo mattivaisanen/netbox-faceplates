@@ -18,6 +18,10 @@
  * Ports of the same type always share one size: resizing one resizes all of
  * them, and a newly placed port takes the size its type already has.
  *
+ * Two modes: Bulk (default) selects every port of a type with one click, so
+ * moves, stretching and gaps act on the whole set; Manual selects single
+ * ports. "All of this type" widens any selection to its whole type.
+ *
  * Other tools: click or drag on empty picture to place a single port; drag
  * on empty picture with nothing to place to select areas with a box;
  * Ctrl/Shift-click to add to the selection; arrow keys nudge (Shift: more);
@@ -53,6 +57,7 @@
   var lastSize = { w: 0.024, h: 0.22 };         // size of a port placed by a click
   var history = [];                             // snapshots for undo
   var dirty = false;
+  var mode = 'bulk';                            // 'bulk': a click selects the whole type; 'manual': one port
 
   canvas.style.aspectRatio = String(data.aspect);
   if (data.picture) canvas.style.backgroundImage = 'url("' + data.picture + '")';
@@ -153,11 +158,52 @@
     };
   }
 
+  // Distinct values, sorted, ignoring rounding noise.
+  function distinct(values) {
+    var out = [];
+    values.slice().sort(function (a, b) { return a - b; }).forEach(function (v) {
+      if (!out.length || v - out[out.length - 1] > 0.0005) out.push(v);
+    });
+    return out;
+  }
+  function steps(values) { var d = []; for (var i = 1; i < values.length; i++) d.push(values[i] - values[i - 1]); return d; }
+
+  // Turn already placed ports back into a block, reading rows, spacing and
+  // groups from where they are (e.g. after reopening the editor).
+  function blockFromAreas() {
+    var placed = selection.map(function (k) { return areas[k]; });
+    var xs = distinct(placed.map(function (a) { return a.x; })), ys = distinct(placed.map(function (a) { return a.y; }));
+    var dx = steps(xs), dy = steps(ys), first = placed[0];
+    var pitchX = dx.length ? Math.min.apply(null, dx) : first.w * 1.25;
+    var widest = dx.length ? Math.max.apply(null, dx) : pitchX;
+    var hasGroups = widest > pitchX * 1.3;
+    var rows = Math.max(1, ys.length);
+    // Columns before the first wide step make one group.
+    var groupCols = hasGroups ? dx.findIndex(function (d) { return d > pitchX * 1.3; }) + 1 : 0;
+    var s = blockSettings();
+    return {
+      keys: selection.slice(), x: xs[0], y: ys[0], w: first.w, h: first.h,
+      pitchX: pitchX, pitchY: dy.length ? Math.min.apply(null, dy) : first.h * 1.15,
+      rows: rows, order: s.order, group: hasGroups ? groupCols * rows : 0, groupGap: hasGroups ? widest - pitchX : 0
+    };
+  }
+
   // Lay the selected ports out as one grid, starting where port 1 already is
-  // (or at the top left), with the size last used.
+  // (or at the top left), with the size last used. If all of them are placed
+  // already, the block keeps their current spacing.
   function placeBlock() {
     if (selection.length < 2) { window.alert(t('Select two or more ports first, e.g. with Select type.')); return; }
     snapshot();
+    if (selection.every(function (k) { return areas[k]; })) {
+      block = blockFromAreas();
+      // Show what was read, so the fields match the block.
+      $('nbf-rows').value = String(Math.min(block.rows, 4));
+      $('nbf-group').value = block.group ? String(block.group) : '';
+      $('nbf-gap').value = block.group ? (block.groupGap * 100).toFixed(2) : '';
+      applyBlock(block);
+      changed();
+      return;
+    }
     var first = areas[selection[0]];
     var s = blockSettings();
     var size = first || sizeOfType(selection[0]) || lastSize, w = size.w, h = size.h;
@@ -214,7 +260,7 @@
       var entry = listItems[k];
       entry.item.hidden = !!filter && entry.item.dataset.search.indexOf(filter) < 0;
       entry.item.classList.toggle('nbf-placed', !!areas[k]);
-      entry.item.classList.toggle('list-group-item-primary', isSelected(k));
+      entry.item.classList.toggle('nbf-chosen', isSelected(k));
       entry.name.textContent = (areas[k] ? '✓ ' : '') + entry.label;
     });
   }
@@ -274,8 +320,30 @@
       input.disabled = !placed.length;
       if (document.activeElement !== input) input.value = placed.length ? (values[f] * 100).toFixed(2) : '';
     });
-    if (active && document.activeElement !== $('nbf-gap')) $('nbf-gap').value = block.group ? (block.groupGap * 100).toFixed(2) : '';
     $('nbf-place').classList.toggle('btn-primary', selection.length > 1 && !active);
+    // While a block is active its fields always show its own settings.
+    if (active) {
+      var shown = { 'nbf-rows': String(Math.min(block.rows, 4)), 'nbf-order': block.order,
+        'nbf-group': block.group ? String(block.group) : '', 'nbf-gap': block.group ? (block.groupGap * 100).toFixed(2) : '' };
+      Object.keys(shown).forEach(function (id) { if (document.activeElement !== $(id)) $(id).value = shown[id]; });
+    }
+    ['x', 'y'].forEach(function (axis) {
+      var input = $('nbf-gap-' + axis);
+      if (document.activeElement === input) return;
+      input.value = active ? ((axis === 'x' ? block.pitchX - block.w : block.pitchY - block.h) * 100).toFixed(2) : '';
+    });
+
+    // A clear label for what is selected: "48 × 1000BASE-T (1GE)".
+    var badge = $('nbf-selection');
+    badge.hidden = selection.length < 2;
+    if (selection.length > 1) {
+      var kinds = {};
+      selection.forEach(function (k) { kinds[typeByKey[k] || ''] = true; });
+      var names = Object.keys(kinds);
+      badge.textContent = names.length === 1 && names[0] ?
+        t('{count} × {type} selected', { count: selection.length, type: names[0] }) :
+        t('{count} ports selected', { count: selection.length });
+    }
 
     var count = order.filter(function (k) { return areas[k]; }).length;
     $('nbf-count').textContent = t('{placed} of {total} placed', { placed: count, total: ports.length });
@@ -291,7 +359,19 @@
   function draw() { drawList(); drawCanvas(); drawFields(); }
 
   // ----- list and type selection -----
+  // Every port with the same type as k; placedOnly limits it to ports on the picture.
+  function sameType(k, placedOnly) {
+    var type = typeByKey[k];
+    if (!type) return [k];
+    return order.filter(function (o) { return typeByKey[o] === type && (!placedOnly || areas[o]); });
+  }
+
   function clickPort(k, e) {
+    if (mode === 'bulk' && !e.shiftKey && !e.ctrlKey && !e.metaKey) {
+      anchor = k;
+      setSelection(sameType(k, false));
+      return;
+    }
     if (e.shiftKey && anchor) {
       var i = order.indexOf(anchor), j = order.indexOf(k);
       setSelection(order.slice(Math.min(i, j), Math.max(i, j) + 1));
@@ -328,19 +408,21 @@
 
   var drag = null, marquee = null;
   canvas.addEventListener('pointerdown', function (e) {
-    var p = point(e), mode = e.target.dataset.drag, areaNode = e.target.closest('.nbf-area');
-    if (mode === 'e' || mode === 's') {
+    var p = point(e), handle = e.target.dataset.drag, areaNode = e.target.closest('.nbf-area');
+    if (handle === 'e' || handle === 's') {
       snapshot();
       var placed = placedSelection();
-      drag = { mode: mode, start: p, bounds: bounds(placed), orig: placed.map(function (k) { return Object.assign({}, areas[k]); }),
+      drag = { mode: handle, start: p, bounds: bounds(placed), orig: placed.map(function (k) { return Object.assign({}, areas[k]); }),
         keys: placed, block: blockActive() ? Object.assign({}, block) : null };
     } else if (areaNode) {
       var k = areaNode.dataset.key;
       if (e.ctrlKey || e.metaKey || e.shiftKey) { clickPort(k, e); return; }
-      if (!isSelected(k)) setSelection([k]);
+      // Bulk: the whole type; Manual: just this port (a drag then moves only it).
+      if (mode === 'manual') setSelection([k]);
+      else if (!isSelected(k)) setSelection(sameType(k, true));
       snapshot();
       var keys = placedSelection();
-      drag = { mode: mode === 'size' ? 'size' : 'move', start: p, keys: keys,
+      drag = { mode: handle === 'size' ? 'size' : 'move', start: p, keys: keys,
         orig: keys.map(function (s) { return Object.assign({}, areas[s]); }), block: blockActive() ? Object.assign({}, block) : null };
     } else if (selection.length === 1 && !areas[selection[0]]) {
       snapshot();
@@ -530,9 +612,29 @@
   });
 
   // Rows, order, group size and gap reshape the active block straight away.
+  // Port gaps: the space between neighbouring ports, i.e. spacing minus port size.
+  ['x', 'y'].forEach(function (axis) {
+    $('nbf-gap-' + axis).addEventListener('change', function (e) {
+      if (!ensureBlock()) return;
+      snapshot();
+      var v = Math.max(0, Number(e.target.value) / 100);
+      if (axis === 'x') block.pitchX = block.w + v; else block.pitchY = block.h + v;
+      applyBlock(block);
+      changed();
+    });
+  });
+
+  // Fields that shape a block work on a selection of placed ports too: they become a block first.
+  function ensureBlock() {
+    if (blockActive()) return true;
+    if (selection.length < 2 || !selection.every(function (k) { return areas[k]; })) return false;
+    block = blockFromAreas();
+    return true;
+  }
+
   ['nbf-rows', 'nbf-order', 'nbf-group', 'nbf-gap'].forEach(function (id) {
     $(id).addEventListener('change', function () {
-      if (!blockActive()) return;
+      if (!ensureBlock()) return;
       snapshot();
       var s = blockSettings();
       block.rows = s.rows; block.order = s.order; block.group = s.group;
@@ -544,6 +646,12 @@
   });
 
   $('nbf-filter').addEventListener('input', drawList);
+  $('nbf-select-type').addEventListener('click', function () {
+    if (selection.length) setSelection(sameType(selection[0], false));
+  });
+  document.querySelectorAll('[name="nbf-mode"]').forEach(function (radio) {
+    radio.addEventListener('change', function (e) { mode = e.target.value; draw(); });
+  });
   $('nbf-place').addEventListener('click', placeBlock);
   $('nbf-remove').addEventListener('click', removeSelected);
   $('nbf-undo').addEventListener('click', undo);
