@@ -106,7 +106,7 @@ def _place_manual(result, items, layout):
     spots = {(p.kind, p.name): p for p in layout.placements.all()}
 
     def rect_of(item):
-        spot = spots.get((item.kind, item.name))
+        spot = spots.get((item.kind, item.layout_name))
         if spot is None:
             return None
         return autolayout.Rect(spot.x * FACE_WIDTH, spot.y * result.height,

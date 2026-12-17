@@ -42,7 +42,10 @@
     return out;
   }
   function key(p) { return p.kind + ':' + p.name; }
-  function nameOf(k) { return k.split(':').slice(1).join(':'); }
+  var labels = {};
+  data.ports.forEach(function (p) { labels[p.kind + ':' + p.name] = p.label || p.name; });
+  // The port's name as shown (the key holds the name the layout matches on).
+  function nameOf(k) { return labels[k] || k.split(':').slice(1).join(':'); }
   function clamp(v, lo, hi) { return Math.min(hi, Math.max(lo, v)); }
   function typeOf(p) { return p.type || data.kinds[p.kind]; }
 
@@ -243,14 +246,17 @@
     var item = document.createElement('button');
     item.type = 'button';
     item.className = 'list-group-item list-group-item-action';
+    // Name on the first line, type below it; long text ends in "…" with the full text on hover.
     var name = document.createElement('span');
+    name.className = 'nbf-port-name';
     var kind = document.createElement('span');
-    kind.className = 'small text-muted';
+    kind.className = 'nbf-port-type small text-muted';
     kind.textContent = typeOf(p);
     item.append(name, kind);
+    item.title = nameOf(k) + ' · ' + typeOf(p);
     item.addEventListener('click', function (e) { clickPort(k, e); });
-    item.dataset.search = (p.name + ' ' + typeOf(p)).toLowerCase();
-    listItems[k] = { item: item, name: name, label: p.name };
+    item.dataset.search = (nameOf(k) + ' ' + typeOf(p)).toLowerCase();
+    listItems[k] = { item: item, name: name, label: nameOf(k) };
     list.appendChild(item);
   });
 
@@ -273,7 +279,7 @@
       var node = document.createElement('div');
       node.className = 'nbf-area' + (p.kind === 'modulebay' ? ' nbf-bay' : '') + (isSelected(k) ? ' nbf-selected' : '');
       pct(node, a.x, a.y, a.w, a.h);
-      node.title = p.name;
+      node.title = nameOf(k);
       node.dataset.key = k;
       if (selection.length === 1 && isSelected(k)) {
         var handle = document.createElement('span');

@@ -69,6 +69,13 @@ class PortInfo:
     url: str = ''
     trace_url: str = ''
     rows: list = field(default_factory=list)
+    # Name used to match a device type's manual layout, when it differs from the
+    # port's own name (a virtual chassis member's "Gi2/0/1" matches "Gi1/0/1").
+    key: str = ''
+
+    @property
+    def layout_name(self):
+        return self.key or self.name
 
     @property
     def shape(self):
@@ -229,9 +236,10 @@ def device_ports(device, kinds, user=None, details=True):
             queryset = queryset.prefetch_related('cable__terminations__termination')
             if hasattr(model, '_path'):
                 queryset = queryset.select_related('_path')
+        layout_names = _layout_names(device, kind)
         for port in queryset:
             info = PortInfo(
-                kind=kind, name=port.name, type=port.type or '',
+                kind=kind, name=port.name, key=layout_names.get(port.name, ''), type=port.type or '',
                 type_label=port.get_type_display() if port.type else '',
                 status=_cable_status(port),
                 disabled=kind == PortKindChoices.INTERFACE and not port.enabled,
@@ -266,6 +274,29 @@ def _device_bays(device, user, details):
     return result
 
 
+def _template_name(template, device=None):
+    """A template's name with NetBox's placeholders filled in ({vc_position} gets its default)."""
+    try:
+        return template.resolve_name(device=device)
+    except Exception:  # a placeholder that can't be filled without a module: show it as written
+        return template.name
+
+
+def _layout_names(device, kind):
+    """
+    {port name on this device: name in the device type's layouts} for templates
+    whose names hold placeholders, so a virtual chassis member at position 2
+    still matches a layout drawn with the default position.
+    """
+    names = {}
+    templates = PORT_MODELS[kind][1].objects.filter(device_type=device.device_type, name__contains='{')
+    for template in templates:
+        own, default = _template_name(template, device), _template_name(template)
+        if own != default:
+            names[own] = default
+    return names
+
+
 def type_ports(device_type, kinds):
     """PortInfo for each port template of the device type, all free."""
     result = []
@@ -280,7 +311,7 @@ def type_ports(device_type, kinds):
             queryset = queryset.exclude(type__in=NONCONNECTABLE_IFACE_TYPES)
         for template in queryset:
             result.append(PortInfo(
-                kind=kind, name=template.name, type=template.type or '',
+                kind=kind, name=_template_name(template), type=template.type or '',
                 type_label=template.get_type_display() if template.type else '',
                 disabled=kind == PortKindChoices.INTERFACE and not getattr(template, 'enabled', True),
             ))

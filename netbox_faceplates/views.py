@@ -251,7 +251,8 @@ class FaceplateLayoutEditorView(generic.ObjectView):
             'aspect': FACE_WIDTH / height,
             'picture': picture.url if picture else '',
             'ports': [
-                {'kind': item.kind, 'name': item.name, 'type': item.type_label, 'shape': item.shape,
+                {'kind': item.kind, 'name': item.layout_name, 'label': item.name, 'type': item.type_label,
+                 'shape': item.shape,
                  'auto': fraction(rect) if rect else None}
                 for item, rect in zip(items, auto)
             ],

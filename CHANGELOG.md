@@ -9,6 +9,8 @@ New:
 Fixed:
 - Faceplate tab takes less room: one slim row with the side switch, a legend of only what this side shows (with counts), and layout actions in a small menu.
 - Hover card opens under the mouse pointer.
+- Port names from templates with `{vc_position}` are shown filled in, and virtual chassis members match their type's manual layout.
+- Editor port list: long names end in an ellipsis (full name on hover), type on its own line.
 - Faceplate tab: scroll-wheel zoom with drag to pan.
 - Editor: full width with the port list below; Bulk and Manual modes; All of this type; port gap fields; placed ports re-form a block; clearer selection.
 - Editor: place ports as a block (select by type, rows, groups), stretch its spacing from the frame edges, adjustable group gap; box select, undo, zoom; ports of one type share one size.

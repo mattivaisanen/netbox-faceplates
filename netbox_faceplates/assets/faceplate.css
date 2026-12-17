@@ -43,9 +43,13 @@
 .nbf-editor { display: flex; flex-direction: column; gap: 1rem; }
 /* Port list under the editor, in columns */
 .nbf-editor-list .list-group {
-  display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); max-height: 40vh; overflow-y: auto;
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); max-height: 40vh; overflow-y: auto;
 }
-.nbf-editor-list .list-group-item { display: flex; justify-content: space-between; gap: .5rem; cursor: pointer; padding: .35rem .75rem; }
+.nbf-editor-list .list-group-item {
+  display: flex; flex-direction: column; min-width: 0; cursor: pointer; padding: .3rem .75rem; line-height: 1.25;
+}
+.nbf-port-name, .nbf-port-type { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nbf-port-type { font-size: .75rem; }
 .nbf-editor-list .list-group-item[hidden] { display: none; }
 .nbf-editor-list .list-group-item.nbf-chosen { background: rgba(245, 159, 0, .25); font-weight: 600; }
 .nbf-editor-list .list-group-item.nbf-placed { color: var(--tblr-secondary, #566070); }
