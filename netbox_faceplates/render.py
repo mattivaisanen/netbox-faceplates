@@ -257,11 +257,6 @@ def render(face, interactive=False, embed_picture=False):
             group = dwg.g(class_='nbf-port', tabindex='0', role='button', **{'data-port': index})
             group['aria-label'] = item.name
             group.add(element)
-            # Hover ring: only its stroke changes on hover, which is far cheaper to draw than a CSS filter.
-            corner = (round(rect.x - 1.5, 2), round(rect.y - 1.5, 2))
-            ring = dwg.rect(corner, (round(rect.w + 3, 2), round(rect.h + 3, 2)), rx=2, class_='nbf-ring', fill='none')
-            ring['vector-effect'] = 'non-scaling-stroke'
-            group.add(ring)
             element = group
         dwg.add(element)
     for label in face.labels:

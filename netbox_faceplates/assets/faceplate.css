@@ -12,9 +12,9 @@
 .nbf-port { cursor: pointer; outline: none; }
 .nbf-member { margin: .25rem 0; }
 .nbf-face-wrap + .nbf-face-wrap .nbf-member { margin-top: .75rem; }
-.nbf-ring { stroke: none; pointer-events: none; }
-.nbf-port:hover > .nbf-ring, .nbf-port:focus-visible > .nbf-ring, .nbf-port.nbf-active > .nbf-ring {
-  stroke: var(--tblr-primary, #1c64b8); stroke-width: 2.5;
+.nbf-port:hover .nbf-fill, .nbf-port:focus-visible .nbf-fill, .nbf-port.nbf-active .nbf-fill {
+  /* Hover: the connector's own opening (or outline) is traced in the theme colour. */
+  stroke: var(--tblr-primary, #1c64b8); stroke-width: 2.5px; vector-effect: non-scaling-stroke;
 }
 
 .nbf-stage > .nbf-hovercard {
