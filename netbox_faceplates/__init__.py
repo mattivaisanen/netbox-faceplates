@@ -29,10 +29,10 @@ class NetBoxFaceplatesConfig(PluginConfig):
         # Draw faceplates in rack elevations instead of device pictures.
         # False leaves rack elevations exactly as NetBox draws them.
         'elevation_faceplates': True,
-        # In elevations, a device with no layout of its own (or of its type)
-        # gets an auto faceplate only when its type has no picture for that
-        # face. False: only devices with a saved layout get a faceplate.
-        'elevation_auto_without_image': True,
+        # Device roles (slugs) whose devices get an auto faceplate without a
+        # saved layout. Faceplates are opt-in: other devices only get one when
+        # they or their device type have a layout.
+        'auto_device_roles': [],
         # A small front faceplate preview on the device page, under Management,
         # for devices that have a faceplate (same rule as in elevations).
         'device_page_preview': True,

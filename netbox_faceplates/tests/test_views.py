@@ -5,6 +5,8 @@ from django.urls import reverse
 from dcim.models import Device, DeviceRole, DeviceType, FrontPortTemplate, Manufacturer, Rack, Site
 from utilities.testing import TestCase
 
+from netbox_faceplates.models import FaceplateLayout
+
 
 class FaceplatePagesTest(TestCase):
     @classmethod
@@ -19,6 +21,8 @@ class FaceplatePagesTest(TestCase):
         cls.device = Device.objects.create(
             name='panel-1', device_type=device_type, role=role, site=site, rack=cls.rack, position=1, face='front',
         )
+        # Faceplates are opt-in: an auto layout with no settings turns the type on.
+        FaceplateLayout.objects.create(device_type=device_type, face='front', mode='auto')
 
     @override_settings(EXEMPT_VIEW_PERMISSIONS=['*'])
     def test_tab_svg_and_elevation(self):
@@ -31,7 +35,7 @@ class FaceplatePagesTest(TestCase):
         self.assertHttpStatus(response, 200)
         self.assertEqual(response['Content-Type'], 'image/svg+xml')
 
-        # The panel's type has no picture, so the elevation shows its faceplate instead.
+        # The panel's type has a layout, so the elevation shows its faceplate.
         response = self.client.get(reverse('dcim-api:rack-elevation', args=[self.rack.pk]) + '?render=svg')
         self.assertHttpStatus(response, 200)
         self.assertIn(svg_url, response.content.decode())

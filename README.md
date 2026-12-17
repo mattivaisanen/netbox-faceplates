@@ -14,7 +14,7 @@ look at the rack shows which ports are taken.
 
 ## How faceplates are made
 
-- **Automatically**, for any device: the plugin lays out the device's
+- **Automatically**: the plugin lays out the device's
   ports by itself, one block per connector shape, in port-name order. A
   fibre panel with SC/APC and SC/UPC ports gets one continuous grid of
   green and blue adapters. A few settings per device type tune it: number of rows, port 1
@@ -28,6 +28,11 @@ look at the rack shows which ports are taken.
 
 A layout belongs to a device type and is used by every device of that
 type. A single device can have its own layout instead.
+
+Faceplates are opt-in. A device gets one when it or its device type has a
+layout (an Auto layout with no settings is enough), or when its role is
+listed in the `auto_device_roles` setting. Other devices look exactly as
+NetBox draws them.
 
 ## What it shows
 

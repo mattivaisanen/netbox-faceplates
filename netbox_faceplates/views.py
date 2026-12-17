@@ -83,6 +83,15 @@ def _legend(face):
     return legend
 
 
+class DeviceFaceplateTab(ViewTab):
+    """The device's Faceplate tab, shown only for devices that have a faceplate (layouts.faceplate_faces)."""
+
+    def render(self, instance):
+        if not layouts.faces_with_faceplate(instance):
+            return None
+        return super().render(instance)
+
+
 def device_card_context(request, device, faces):
     """Context of the faceplate card (inc/faceplate_card.html) for these faces of a device."""
     faces = [
@@ -105,10 +114,10 @@ class DeviceFaceplateView(generic.ObjectView):
     """The device's Faceplate tab: front and rear with live port status and hover cards."""
     queryset = Device.objects.select_related('device_type')
     template_name = 'netbox_faceplates/device_faceplate.html'
-    tab = ViewTab(label=gettext_lazy('Faceplate'), weight=2200)
+    tab = DeviceFaceplateTab(label=gettext_lazy('Faceplate'), weight=2200)
 
     def get_extra_context(self, request, instance):
-        return device_card_context(request, instance, FaceChoices.values())
+        return device_card_context(request, instance, layouts.faces_with_faceplate(instance))
 
 
 @register_model_view(DeviceType, 'faceplate', path='faceplate')

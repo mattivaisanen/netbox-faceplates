@@ -25,6 +25,7 @@ import re
 
 import svgwrite
 
+from . import autolayout
 from . import connectors as c
 from .choices import PortKindChoices
 from .connectors import EAR_WIDTH, FACE_WIDTH, SHAPES, UNIT_HEIGHT
@@ -41,7 +42,7 @@ BAY_EMPTY = '#1f2227'
 OUTLINE_FREE = '#f1f3f5'  # outline of a free port over a picture
 OUTLINE_HALO = '#000'
 LABEL_TEXT = '#e9ecef'  # port numbers (optional)
-LABEL_SIZE = 11
+LABEL_SIZE = 9
 LABEL_FONT = 'Inter, system-ui, sans-serif'  # NetBox's own UI font, when the page has it loaded
 BLANK_COVER = '#353a42'  # blanking cover where the hardware has room for a port NetBox doesn't list
 
@@ -268,7 +269,7 @@ def render(face, interactive=False, embed_picture=False):
 def _label(dwg, text, side, rect, size, on_picture):
     """A port or adapter number, written on one side of its rect at the layout's size, so all line up."""
     size = size or LABEL_SIZE
-    gap = 3
+    gap = autolayout.LABEL_GAP
     cx, cy = rect.x + rect.w / 2, rect.y + rect.h / 2
     x, y, anchor = {
         'left': (rect.x - gap, cy + size * 0.35, 'end'),

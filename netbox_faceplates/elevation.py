@@ -14,7 +14,6 @@ other plugins that wrap it (netbox-change-approval draws its pending
 outline there) keep working, in either PLUGINS order. Whatever method is
 on the class when this runs is called for devices without a faceplate.
 """
-from django.db.models import Q
 from django.urls import reverse
 
 _patched = False
@@ -36,48 +35,12 @@ def _faceplate_devices(svg):
     if cached is not None:
         return cached
 
-    from dcim.constants import NONCONNECTABLE_IFACE_TYPES
-    from dcim.models import Device, ModuleBay
+    from dcim.models import Device
 
-    from . import NetBoxFaceplatesConfig
-    from .layouts import default_kinds
-    from .models import FaceplateLayout
-    from .ports import PORT_MODELS
+    from .layouts import faceplate_faces
 
-    devices = {
-        d.pk: d for d in Device.objects.filter(rack=svg.rack, position__isnull=False).select_related('device_type')
-    }
-    type_ids = {d.device_type_id for d in devices.values()}
-    result = set()
-
-    # Devices (or their types) with a saved layout for a face.
-    type_faces = set()
-    for device_id, type_id, face in FaceplateLayout.objects.filter(
-        Q(device__in=list(devices)) | Q(device_type__in=type_ids)
-    ).values_list('device_id', 'device_type_id', 'face'):
-        if device_id:
-            result.add((device_id, face))
-        else:
-            type_faces.add((type_id, face))
-    for device in devices.values():
-        for face in ('front', 'rear'):
-            if (device.device_type_id, face) in type_faces:
-                result.add((device.pk, face))
-
-    # Devices with ports on a face but no picture for it get an auto faceplate.
-    if NetBoxFaceplatesConfig.settings('elevation_auto_without_image'):
-        for face in ('front', 'rear'):
-            with_ports = set()
-            for kind in default_kinds(face):
-                model = ModuleBay if kind == 'modulebay' else PORT_MODELS[kind][0]
-                queryset = model.objects.filter(device__in=list(devices))
-                if kind == 'interface':
-                    queryset = queryset.exclude(type__in=NONCONNECTABLE_IFACE_TYPES)
-                with_ports.update(queryset.values_list('device_id', flat=True).distinct())
-            for pk in with_ports:
-                device_type = devices[pk].device_type
-                if not (device_type.front_image if face == 'front' else device_type.rear_image):
-                    result.add((pk, face))
+    devices = Device.objects.filter(rack=svg.rack, position__isnull=False).select_related('device_type', 'role')
+    result = faceplate_faces(devices)
 
     svg._nbf_devices = result
     return result

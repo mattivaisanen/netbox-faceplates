@@ -2,7 +2,8 @@
 
 ## The Faceplate tab
 
-Every device has a **Faceplate** tab. **Front** and **Rear** switch sides.
+Devices that have a faceplate get a **Faceplate** tab. **Front** and
+**Rear** switch sides (only the sides that have one are shown).
 
 | On the faceplate | Means |
 |---|---|
@@ -38,7 +39,13 @@ and cable actions as the Faceplate tab. Turn it off with
 
 1. The device's own layout for that side, if it has one.
 2. Otherwise its device type's layout for that side.
-3. Otherwise an auto layout with default settings.
+3. Otherwise, if the device's role is listed in `auto_device_roles`, an
+   auto layout with default settings for each side that has ports.
+4. Otherwise no faceplate: no tab, no preview, nothing on the component
+   tabs or in rack elevations.
+
+To turn a device type on, open its Faceplate tab and **Add layout** with
+mode *Auto*; the defaults are a good start.
 
 **Add layout** on either tab creates one. On a device whose type has a
 layout, **Own layout for this device** copies the type's layout to the

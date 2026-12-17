@@ -9,6 +9,7 @@ Which layout applies, first match wins:
 """
 from dataclasses import dataclass, field
 
+from django.db.models import Q
 from django.utils.translation import gettext as _
 
 from . import autolayout, ports
@@ -193,33 +194,54 @@ def _describe(layout):
 
 
 def faces_with_faceplate(device):
+    """The faces ('front', 'rear') of one device that have a faceplate (see faceplate_faces)."""
+    faces = {face for _pk, face in faceplate_faces([device])}
+    return [face for face in FaceChoices.values() if face in faces]
+
+
+def faceplate_faces(devices):
     """
-    The faces ('front', 'rear') of a device that have a faceplate worth
-    showing: a saved layout (the device's or its type's), or ports on that
-    face while the device type has no picture for it. Rack elevations use
-    the same rule (elevation.py, batched per rack).
+    {(device pk, face)} for the devices that have a faceplate on that face.
+    Faceplates are opt-in:
+
+    - a saved layout for that face, the device's own or its device type's
+      (an Auto layout with no settings is enough to turn a type on);
+    - or the device's role is listed in the `auto_device_roles` setting and
+      it has ports on that face (the plugin's default port kinds per face).
+
+    Everything else shows no faceplate anywhere: no tab, no preview, nothing
+    on the component tabs or in rack elevations. A few queries for any number
+    of devices, so a rack elevation asks once for the whole rack.
     """
     from dcim.constants import NONCONNECTABLE_IFACE_TYPES
     from dcim.models import ModuleBay
 
     from . import NetBoxFaceplatesConfig
 
-    faces = set(
-        FaceplateLayout.objects.filter(device=device).values_list('face', flat=True)
-    ) | set(
-        FaceplateLayout.objects.filter(device_type=device.device_type_id).values_list('face', flat=True)
-    )
-    if NetBoxFaceplatesConfig.settings('elevation_auto_without_image'):
-        device_type = device.device_type
+    devices = {d.pk: d for d in devices if d.pk is not None}
+    if not devices:
+        return set()
+    result = set()
+    type_faces = set()
+    for device_id, type_id, face in FaceplateLayout.objects.filter(
+        Q(device__in=list(devices)) | Q(device_type__in={d.device_type_id for d in devices.values()})
+    ).values_list('device_id', 'device_type_id', 'face'):
+        if device_id:
+            result.add((device_id, face))
+        else:
+            type_faces.add((type_id, face))
+    for device in devices.values():
+        result.update((device.pk, face) for face in FaceChoices.values() if (device.device_type_id, face) in type_faces)
+
+    # Roles turned on for auto faceplates: every face with ports on it.
+    roles = set(NetBoxFaceplatesConfig.settings('auto_device_roles') or ())
+    auto = [pk for pk, d in devices.items() if d.role_id and d.role.slug in roles]
+    if auto:
         for face in FaceChoices.values():
-            if face in faces or (device_type.front_image if face == FaceChoices.FRONT else device_type.rear_image):
-                continue
             for kind in default_kinds(face):
                 model = ModuleBay if kind == PortKindChoices.MODULEBAY else ports.PORT_MODELS[kind][0]
-                queryset = model.objects.filter(device=device)
+                queryset = model.objects.filter(device__in=auto)
                 if kind == PortKindChoices.INTERFACE:
                     queryset = queryset.exclude(type__in=NONCONNECTABLE_IFACE_TYPES)
-                if queryset.exists():
-                    faces.add(face)
-                    break
-    return [face for face in FaceChoices.values() if face in faces]
+                result.update((pk, face) for pk in queryset.values_list('device_id', flat=True).distinct())
+    return result

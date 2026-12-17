@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+Changed:
+- Faceplates are opt-in: a device gets one when it or its device type has a layout, or its role is in the new `auto_device_roles` setting. Devices without one show no tab, preview or faceplate anywhere. Replaces `elevation_auto_without_image`.
+- Port numbers default to size 9 (layouts on the old default 11 move to 9), with a little more space beside the port.
+
 New:
 - Faceplate above the list on a device's Interfaces, Front ports, Rear ports, Console and Power tabs (setting `component_tab_faceplates`).
 - Front faceplate preview on the device page, under Management, for devices that have a faceplate.

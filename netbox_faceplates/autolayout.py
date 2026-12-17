@@ -39,7 +39,7 @@ GROUP_GAP = 14  # extra space between groups inside a block
 BLOCK_GAP = 30  # space between blocks
 EDGE = 16  # space between the ears and the first or last port
 MARGIN_Y = 10  # space above and below the ports
-LABEL_GAP = 3  # space between a port and its number
+LABEL_GAP = 4  # space between a port and its number
 LABEL_DIGIT = 0.62  # width of one digit, as a share of the font size
 MAX_SPREAD = 2  # when spreading, a column gap grows by at most this many port widths
 EMPTY_BAY = (120, 60)  # size of an empty module bay plate
@@ -67,7 +67,7 @@ class Settings:
     expected_ports: int = None
     spread: bool = True
     label_side: str = ''  # port numbers beside ports: room is kept for them on that side
-    label_size: float = 11  # font size of the numbers
+    label_size: float = 9  # font size of the numbers
     label_room: float = 1.0  # share of the room for numbers kept (less when the panel is full, see _auto_layout)
 
 
@@ -120,7 +120,7 @@ def _unit(shape, settings, count=1):
     sides = set(number_sides(settings.label_side, ports)) - {None}
     highest = max(count, settings.expected_ports or 0)
     highest = math.ceil(highest / ports)  # adapters are numbered, not their ports
-    size = settings.label_size or 11
+    size = settings.label_size or 9
     across = (math.ceil(size * LABEL_DIGIT * len(str(highest))) + LABEL_GAP + 2) * settings.label_room
     down = (math.ceil(size) + LABEL_GAP) * settings.label_room
     room = tuple(across if s in sides and s in ('left', 'right') else down if s in sides else 0

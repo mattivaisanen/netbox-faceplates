@@ -81,7 +81,7 @@ class FaceplateLayout(NetBoxModel):
                     'once each when ports per adapter is set. Manual layouts set it per port in the editor.'),
     )
     label_size = models.PositiveSmallIntegerField(
-        verbose_name=_('size'), default=11, validators=[MinValueValidator(6), MaxValueValidator(40)],
+        verbose_name=_('size'), default=9, validators=[MinValueValidator(6), MaxValueValidator(40)],
         help_text=_('Font size of the port numbers, in faceplate units (a 1U face is 92 high).'),
     )
     mirror_rows = models.BooleanField(
