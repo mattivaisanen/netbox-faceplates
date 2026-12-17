@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+New:
+- Faceplate preview on the device page, under Management, for devices that have a faceplate.
+- Hover card of patch panel, console and power ports shows both ends of the cable path.
+
+Fixed:
+- Faceplate tab takes less room: one slim row with the side switch, a legend of only what this side shows (with counts), and layout actions in a small menu.
+- Hover card opens under the mouse pointer.
+
 ## 0.1.0
 
 New:

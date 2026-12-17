@@ -33,6 +33,9 @@ class NetBoxFaceplatesConfig(PluginConfig):
         # gets an auto faceplate only when its type has no picture for that
         # face. False: only devices with a saved layout get a faceplate.
         'elevation_auto_without_image': True,
+        # A small faceplate preview on the device page, under Management,
+        # for devices that have a faceplate (same rule as in elevations).
+        'device_page_preview': True,
         # Largest picture accepted for a manual layout, in megabytes.
         'max_image_size_mb': 5,
     }
@@ -46,6 +49,10 @@ class NetBoxFaceplatesConfig(PluginConfig):
 
         if self.settings('elevation_faceplates'):
             patch_rack_elevation_svg()
+        if self.settings('device_page_preview'):
+            from .panels import add_to_device_page
+
+            add_to_device_page()
 
     @classmethod
     def settings(cls, key):

@@ -128,3 +128,36 @@ def _describe(layout):
     owner = _('This device') if layout.device_id else _('Device type')
     mode = _('manual layout') if layout.mode == ModeChoices.MANUAL else _('auto layout')
     return f'{owner}, {mode}'
+
+
+def faces_with_faceplate(device):
+    """
+    The faces ('front', 'rear') of a device that have a faceplate worth
+    showing: a saved layout (the device's or its type's), or ports on that
+    face while the device type has no picture for it. Rack elevations use
+    the same rule (elevation.py, batched per rack).
+    """
+    from dcim.constants import NONCONNECTABLE_IFACE_TYPES
+    from dcim.models import ModuleBay
+
+    from . import NetBoxFaceplatesConfig
+
+    faces = set(
+        FaceplateLayout.objects.filter(device=device).values_list('face', flat=True)
+    ) | set(
+        FaceplateLayout.objects.filter(device_type=device.device_type_id).values_list('face', flat=True)
+    )
+    if NetBoxFaceplatesConfig.settings('elevation_auto_without_image'):
+        device_type = device.device_type
+        for face in FaceChoices.values():
+            if face in faces or (device_type.front_image if face == FaceChoices.FRONT else device_type.rear_image):
+                continue
+            for kind in default_kinds(face):
+                model = ModuleBay if kind == PortKindChoices.MODULEBAY else ports.PORT_MODELS[kind][0]
+                queryset = model.objects.filter(device=device)
+                if kind == PortKindChoices.INTERFACE:
+                    queryset = queryset.exclude(type__in=NONCONNECTABLE_IFACE_TYPES)
+                if queryset.exists():
+                    faces.add(face)
+                    break
+    return [face for face in FaceChoices.values() if face in faces]

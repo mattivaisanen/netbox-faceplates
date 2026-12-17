@@ -16,6 +16,8 @@ from django.utils.translation import gettext as _
 
 from dcim.constants import NONCONNECTABLE_IFACE_TYPES
 from dcim.models import (
+    Cable,
+    CablePath,
     ConsolePort,
     ConsolePortTemplate,
     ConsoleServerPort,
@@ -131,6 +133,44 @@ def _link(obj, user):
     return {'text': text, 'url': url}
 
 
+def _this_port(obj, port):
+    """A plain entry when a path end is the port itself: nothing is cabled beyond it."""
+    if obj is port or (type(obj) is type(port) and obj.pk == port.pk):
+        if isinstance(port, (FrontPort, RearPort)):
+            return {'text': _('This port (nothing cabled beyond it)'), 'url': ''}
+        return {'text': _('This port'), 'url': ''}
+    return None
+
+
+def _path_end(steps, last):
+    """Terminations at the first or last step of a path, skipping cable steps."""
+    ordered = reversed(steps) if last else steps
+    for step in ordered:
+        objects = [obj for obj in step if obj is not None and not isinstance(obj, Cable)]
+        if objects:
+            return objects
+    return []
+
+
+def _both_ends(kind, port):
+    """
+    [(label, objects)] for the two ends of the cable path through a port.
+    Without a traced path (for example panel to panel with nothing beyond),
+    the cables on both sides of a pass-through port.
+    """
+    path = CablePath.objects.filter(_nodes__contains=port).order_by('-is_complete').first()
+    if path is not None:
+        steps = path.path_objects
+        return [(_('End A'), _path_end(steps, last=False)), (_('End B'), _path_end(steps, last=True))]
+    if kind == PortKindChoices.FRONTPORT:
+        other = [m.rear_port for m in port.mappings.select_related('rear_port')]
+        return [(_('Front side'), port.link_peers), (_('Rear side'), [p for o in other for p in o.link_peers])]
+    if kind == PortKindChoices.REARPORT:
+        other = [m.front_port for m in port.mappings.select_related('front_port')]
+        return [(_('Rear side'), port.link_peers), (_('Front side'), [p for o in other for p in o.link_peers])]
+    return [(_('Far end'), port.link_peers)]
+
+
 def _card_rows(kind, port, user):
     """Label/value rows of a port's hover card. Empty values are left out."""
     rows = []
@@ -140,13 +180,17 @@ def _card_rows(kind, port, user):
             link = link or {}
             rows.append({'label': label, 'text': value or link.get('text', ''), 'url': link.get('url', '')})
 
-    # The far end: the end of the cable path where NetBox traces one, else the next hop.
-    far = []
-    endpoints = getattr(port, 'connected_endpoints', None) if hasattr(port, '_path_id') else None
-    for obj in (endpoints or port.link_peers or []):
-        far.append(_link(obj, user))
-    for i, link in enumerate(far):
-        add(_('Far end') if i == 0 else '', link=link)
+    def add_all(label, objects):
+        for i, obj in enumerate(objects):
+            add(label if i == 0 else '', link=_this_port(obj, port) or _link(obj, user))
+
+    if kind == PortKindChoices.INTERFACE:
+        # The far end: the end of the cable path where NetBox traces one, else the next hop.
+        add_all(_('Far end'), port.connected_endpoints or port.link_peers or [])
+    elif port.cable is not None or getattr(port, 'mark_connected', False):
+        # Patch panel, console and power ports: both ends of what runs through the port.
+        for label, objects in _both_ends(kind, port):
+            add_all(label, objects)
     if port.cable is not None:
         add(_('Cable'), link=_link(port.cable, user))
         add(_('Cable status'), port.cable.get_status_display())

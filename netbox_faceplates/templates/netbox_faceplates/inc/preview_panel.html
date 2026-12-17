@@ -1,0 +1,15 @@
+{% extends 'ui/panels/_base.html' %}
+{% load i18n %}
+{% load netbox_faceplates %}
+
+{% block panel_content %}
+  <link rel="stylesheet" href="{% faceplate_asset 'faceplate.css' %}">
+  <a href="{{ tab_url }}" class="nbf-preview d-block p-2" title="{% trans "Open the Faceplate tab" %}">
+    {% for f in faces %}
+      <div class="nbf-preview-face">
+        {% if faces|length > 1 %}<span class="small text-muted">{% if f.face == 'front' %}{% trans "Front" %}{% else %}{% trans "Rear" %}{% endif %}</span>{% endif %}
+        {{ f.svg }}
+      </div>
+    {% endfor %}
+  </a>
+{% endblock %}

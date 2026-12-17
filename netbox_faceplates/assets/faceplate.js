@@ -35,7 +35,7 @@
         b.classList.toggle('active', on);
         b.setAttribute('aria-pressed', on ? 'true' : 'false');
       });
-      document.querySelectorAll('.nbf-face-wrap, .nbf-face-actions').forEach(function (node) {
+      document.querySelectorAll('.nbf-face-wrap, .nbf-face-actions, .nbf-legend').forEach(function (node) {
         node.classList.toggle('d-none', node.getAttribute('data-face') !== face);
       });
       hideAll();
@@ -86,7 +86,7 @@
     document.querySelectorAll('.nbf-port.nbf-active').forEach(function (p) { p.classList.remove('nbf-active'); });
   }
 
-  function show(port, pin) {
+  function show(port, pin, event) {
     var wrap = port.closest('.nbf-face-wrap');
     var face = Number(wrap.getAttribute('data-face'));
     var card = cards[face][Number(port.getAttribute('data-port'))];
@@ -97,17 +97,20 @@
     port.classList.add('nbf-active');
     box.replaceChildren.apply(box, buildCard(card));
     box.classList.remove('d-none');
-    // Below the port, kept inside the faceplate's width.
-    var s = stage.getBoundingClientRect(), p = port.getBoundingClientRect();
-    var left = Math.max(0, Math.min(p.left - s.left - 20, s.width - box.offsetWidth));
+    // Just below the mouse pointer (below the port when opened from the keyboard),
+    // kept inside the faceplate's width.
+    var stageBox = stage.getBoundingClientRect(), portBox = port.getBoundingClientRect();
+    var x = event && event.clientX ? event.clientX : portBox.left + portBox.width / 2;
+    var y = event && event.clientY ? event.clientY + 14 : portBox.bottom + 6;
+    var left = Math.max(0, Math.min(x - stageBox.left - 16, stageBox.width - box.offsetWidth));
     box.style.left = left + 'px';
-    box.style.top = (p.bottom - s.top + 8) + 'px';
+    box.style.top = (y - stageBox.top) + 'px';
     if (pin) pinned = port;
   }
 
   document.querySelectorAll('.nbf-port').forEach(function (port) {
-    port.addEventListener('mouseenter', function () { if (!pinned) show(port, false); });
-    port.addEventListener('click', function (e) { e.stopPropagation(); show(port, true); });
+    port.addEventListener('mouseenter', function (e) { if (!pinned) show(port, false, e); });
+    port.addEventListener('click', function (e) { e.stopPropagation(); show(port, true, e); });
     port.addEventListener('keydown', function (e) {
       if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); show(port, true); }
     });

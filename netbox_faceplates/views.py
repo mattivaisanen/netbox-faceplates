@@ -15,10 +15,14 @@ from dcim.models import Device, DeviceType
 from netbox.views import generic
 from utilities.views import ConditionalLoginRequiredMixin, ViewTab, register_model_view
 
-from . import autolayout, filtersets, forms, layouts, render, tables
+from . import autolayout, connectors, filtersets, forms, layouts, render, tables
 from .choices import FaceChoices, ModeChoices, PortKindChoices
 from .connectors import FACE_WIDTH
 from .models import FaceplateLayout, PortPlacement
+from .ports import CONNECTED, FREE, PLANNED
+
+# Shapes drawn as fibre adapters, whose body colour shows the polish.
+FIBRE_SHAPES = ('lc', 'sc', 'mpo')
 
 CHANGE_PERM = 'netbox_faceplates.change_faceplatelayout'
 ADD_PERM = 'netbox_faceplates.add_faceplatelayout'
@@ -34,18 +38,14 @@ def _face_context(face, request, owner_field, owner):
         add_url = reverse('plugins:netbox_faceplates:faceplatelayout_add') + (
             f'?{owner_field}={owner.pk}&face={face.face}&return_url={request.path}'
         )
-    counts = {'connected': 0, 'planned': 0, 'free': 0, 'disabled': 0}
-    for item, _rect in face.placed:
-        if item.kind != PortKindChoices.MODULEBAY:
-            counts[item.status] += 1
-            counts['disabled'] += item.disabled
+    legend = _legend(face)
     return {
         'face': face,
         'name': dict(FaceChoices.CHOICES)[face.face],
         'svg': mark_safe(render.render(face, interactive=True)),  # built by svgwrite, which escapes all text
         'cards': [item.card() for item, _rect in face.placed],
         'unplaced': face.unplaced,
-        'counts': counts,
+        'legend': legend,
         'layout': layout,
         'own_layout': own,
         'add_url': add_url,
@@ -53,6 +53,34 @@ def _face_context(face, request, owner_field, owner):
         'editor_url': reverse('plugins:netbox_faceplates:faceplatelayout_editor', args=[layout.pk])
         if layout is not None and layout.mode == ModeChoices.MANUAL else None,
     }
+
+
+def _legend(face):
+    """
+    Legend entries for one face: only what is drawn on it, port states with
+    their counts, then the adapter colours present.
+    """
+    counts = {CONNECTED: 0, PLANNED: 0, FREE: 0}
+    disabled = 0
+    colours = set()
+    for item, _rect in face.placed:
+        if item.kind == PortKindChoices.MODULEBAY:
+            continue
+        counts[item.status] += 1
+        disabled += item.disabled
+        if item.shape in FIBRE_SHAPES:
+            colours.add(item.body)
+    entries = [
+        ('nbf-swatch-connected', _('Connected'), counts[CONNECTED]),
+        ('nbf-swatch-planned', _('Planned cable'), counts[PLANNED]),
+        ('nbf-swatch-free', _('Not connected'), counts[FREE]),
+        ('nbf-swatch-disabled', _('Disabled'), disabled),
+    ]
+    legend = [{'css': css, 'label': label, 'count': count} for css, label, count in entries if count]
+    for colour, label in ((connectors.APC, _('APC')), (connectors.UPC, _('UPC'))):
+        if colour in colours:
+            legend.append({'css': '', 'colour': colour, 'label': label, 'count': None})
+    return legend
 
 
 @register_model_view(Device, 'faceplate', path='faceplate')
