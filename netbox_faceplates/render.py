@@ -11,6 +11,10 @@ flat picture of its connector, scaled into its rectangle:
 - a free port shows its empty opening;
 - a disabled interface gets a red diagonal strike.
 
+Over a picture (manual layouts) ports are drawn as outlines of their
+connector instead, so the picture's own ports show through: an empty
+outline when free, filled with the plug colour when cabled.
+
 No text, numbers or group frames are drawn on the faceplate itself; the
 hover card and the port lists carry the names.
 """
@@ -22,7 +26,7 @@ import svgwrite
 from . import connectors as c
 from .choices import PortKindChoices
 from .connectors import EAR_WIDTH, FACE_WIDTH, SHAPES, UNIT_HEIGHT
-from .ports import CONNECTED, PLANNED
+from .ports import CONNECTED, PLANNED, PortInfo
 
 METAL = '#24282e'
 EAR = '#1d2024'
@@ -32,6 +36,8 @@ CAGE_BODY = '#8a919b'
 EMPTY_FERRULE = '#f1f2f4'
 BAY_WITH_MODULE = '#3a3f47'
 BAY_EMPTY = '#1f2227'
+OUTLINE_FREE = '#f1f3f5'  # outline of a free port over a picture
+OUTLINE_HALO = '#000'
 BLANK_COVER = '#353a42'  # blanking cover where the hardware has room for a port NetBox doesn't list
 
 
@@ -51,7 +57,46 @@ def _plug(status):
     return None, None
 
 
-def _connector(dwg, item, rect, face_height):
+# Outline shapes (manual layouts over a picture), in each shape's own units.
+def _outline_path(key, w, h, notch_up=True):
+    """SVG path of a connector's silhouette, filling its w x h box."""
+    if key == 'rj45':
+        # Jack opening with its latch notch (up for the top row, down for the bottom row).
+        if notch_up:
+            return f'M0.5 4.5h5v-4h{w - 11}v4h5v{h - 5}h-{w - 1}z'
+        return f'M0.5 0.5h{w - 1}v{h - 5}h-5v4h-{w - 11}v-4h-5z'
+    if key == 'mpo':
+        return f'M0.5 0.5h{w / 2 - 5}v3h9v-3h{w / 2 - 5}v{h - 1}h-{w - 1}z'
+    if key in ('inlet', 'outlet'):
+        return f'M8 0.5h{w - 16}l7.5 8v{h - 9}h-{w - 1}v-{h - 9}z'
+    return f'M0.5 0.5h{w - 1}v{h - 1}h-{w - 1}z'
+
+
+def _outline(dwg, box, item, key, w, h, notch_up):
+    """A port as an outline: a dark halo under a light line, so it reads on light and dark pictures."""
+    plug, edge = _plug(item.status)
+    d = _outline_path(key, w, h, notch_up)
+    # Fibre adapters keep their polish colour in the line; other free ports are light.
+    line = edge or (item.body if key in ('lc', 'sc', 'mpo') else OUTLINE_FREE)
+    thin = {'vector-effect': 'non-scaling-stroke', 'stroke-linejoin': 'round'}
+    box.add(dwg.path(d=d, fill='none', stroke=OUTLINE_HALO, stroke_width=3.5, stroke_opacity=0.6, **thin))
+    shape = dwg.path(d=d, fill=plug or '#000', stroke=line, stroke_width=1.6, **thin)
+    shape['fill-opacity'] = 0.85 if plug else 0  # transparent but still hoverable
+    box.add(shape)
+
+
+def icon(shape_key):
+    """A free port's outline as a standalone SVG string (the layout editor draws areas with it)."""
+    shape = SHAPES[shape_key]
+    dwg = svgwrite.Drawing(size=('100%', '100%'), profile='full', debug=False)
+    dwg.viewbox(0, 0, shape.width, shape.height)
+    dwg.attribs['preserveAspectRatio'] = 'none'
+    port = PortInfo(kind='frontport', name='', type='lc-apc' if shape_key in ('lc', 'sc', 'mpo') else '')
+    _outline(dwg, dwg, port, shape.key, shape.width, shape.height, True)
+    return dwg.tostring()
+
+
+def _connector(dwg, item, rect, face_height, outline=False):
     """One port as a nested SVG in its rectangle, drawn at its shape's own size and stretched to fit."""
     shape = SHAPES[item.shape]
     w, h = shape.width, shape.height
@@ -63,6 +108,12 @@ def _connector(dwg, item, rect, face_height):
         hole.update(stroke=edge, stroke_width=1)
     body = item.body
     key = shape.key
+
+    if outline:
+        _outline(dwg, box, item, key, w, h, rect.y + rect.h / 2 < face_height / 2)
+        if item.disabled:
+            box.add(dwg.line((2, h - 2), (w - 2, 2), stroke=c.DISABLED_STRIKE, stroke_width=2.5))
+        return box
 
     if key == 'rj45':
         box.add(dwg.rect((0, 0), (w, h), rx=1, fill=JACK_BODY))
@@ -163,7 +214,7 @@ def render(face, interactive=False, embed_picture=False):
         if item.kind == PortKindChoices.MODULEBAY:
             element = _bay(dwg, item, rect)
         else:
-            element = _connector(dwg, item, rect, height)
+            element = _connector(dwg, item, rect, height, outline=bool(href))
         if interactive:
             group = dwg.g(class_='nbf-port', tabindex='0', role='button', **{'data-port': index})
             group['aria-label'] = item.name

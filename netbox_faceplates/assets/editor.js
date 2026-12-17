@@ -309,6 +309,8 @@
       node.className = 'nbf-area' + (p.kind === 'modulebay' ? ' nbf-bay' : '') + (isSelected(k) ? ' nbf-selected' : '');
       pct(node, a.x, a.y, a.w, a.h);
       node.title = nameOf(k);
+      // The connector's outline, the same as on the Faceplate tab (markup from the server).
+      if (p.kind !== 'modulebay' && data.icons && data.icons[p.shape]) node.innerHTML = data.icons[p.shape];
       node.dataset.key = k;
       // One resize handle, on the first selected port; it resizes every selected port.
       if (k === placedSelection()[0]) {

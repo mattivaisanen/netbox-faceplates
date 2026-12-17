@@ -65,9 +65,13 @@
   position: absolute; box-sizing: border-box; background: rgba(76, 154, 240, .35);
   border: 1.5px solid #6fb0f7; cursor: move;
 }
+/* Ports show their connector outline; the box itself only shows when hovered or selected. */
+.nbf-area:not(.nbf-bay) { background: none; border: 1px solid transparent; }
+.nbf-area:not(.nbf-bay):hover { border-color: rgba(111, 176, 247, .9); }
+.nbf-area > svg { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 .nbf-area.nbf-bay { background: transparent; border-style: dashed; border-color: #9cc5f5; }
 /* Selected ports stand out in amber, so a whole selected type is obvious. */
-.nbf-area.nbf-selected { background: rgba(245, 159, 0, .55); border: 2px solid #ffd27a; }
+.nbf-area.nbf-selected, .nbf-area.nbf-selected:not(.nbf-bay) { background: rgba(245, 159, 0, .45); border: 2px solid #ffd27a; }
 .nbf-handle {
   position: absolute; right: -5px; bottom: -5px; width: 9px; height: 9px;
   background: #fff; border: 1px solid var(--tblr-primary, #1c64b8); cursor: nwse-resize; z-index: 5;

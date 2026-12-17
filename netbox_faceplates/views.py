@@ -262,6 +262,8 @@ class FaceplateLayoutEditorView(generic.ObjectView):
                 for p in instance.placements.all()
             ],
             'blocks': instance.editor_blocks or [],
+            # Each connector's outline, so placed ports look like they do on the Faceplate tab.
+            'icons': {shape: render.icon(shape) for shape in {item.shape for item in items}},
             'save_url': reverse('plugins-api:netbox_faceplates-api:faceplatelayout-placements', args=[instance.pk]),
             'done_url': instance.get_absolute_url(),
             # NetBox's CSRF cookie is HttpOnly, so the script gets the token from the page.

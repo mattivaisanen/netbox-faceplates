@@ -11,6 +11,7 @@ Fixed:
 - Hover card opens under the mouse pointer.
 - Port names from templates with `{vc_position}` are shown filled in, and virtual chassis members match their type's manual layout.
 - Editor port list: long names end in an ellipsis (full name on hover), type on its own line.
+- Manual layouts draw ports as connector outlines over the picture (filled with the plug colour when cabled); the editor shows the same outlines.
 - Faceplate tab and editor: scroll-wheel zoom with panning; the view grows taller while zoomed.
 - Editor: block settings (rows, groups, gaps) are saved with the layout and come back when re-editing.
 - Editor: full width with the port list below; Bulk and Manual modes; All of this type; port gap fields; placed ports re-form a block; clearer selection.

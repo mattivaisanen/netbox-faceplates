@@ -113,6 +113,10 @@ On the Faceplate tab, as in the editor, the scroll wheel zooms around the
 pointer and the faceplate grows taller (up to 60% of the window); dragging
 pans, and a double click or the reset button shows all of it again.
 
+Over a picture, ports are drawn as outlines of their connector so the
+picture's own ports show through; a cabled port is filled with its plug
+colour (green connected, amber planned).
+
 Positions are stored as fractions of the picture, so a different picture
 size keeps them in place.
 
