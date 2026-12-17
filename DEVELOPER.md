@@ -20,7 +20,7 @@ How the plugin is put together, and why.
 | `models.py` | `FaceplateLayout` (per device type or device, per face) and `PortPlacement` (a port's area, as fractions of the face). |
 | `ports.py` | A device's ports with live cable status, or a device type's templates, as `PortInfo`; hover card rows. |
 | `connectors.py` | Connector shape, size and colour from NetBox port and interface types; faceplate units. |
-| `autolayout.py` | Pure auto layout: blocks per connector type, rows, flow, groups, adapters, module bays, scaling. No database access. |
+| `autolayout.py` | Pure auto layout: blocks per connector shape, rows, flow, groups, adapters, module bays, scaling. No database access. |
 | `layouts.py` | Which layout applies to a face, and where each port goes (`Face`). |
 | `render.py` | Draws a `Face` as SVG with svgwrite: connector shapes, plugs, strikes, bays, picture or plain plate. |
 | `elevation.py` | Rack elevation patch (see below). |

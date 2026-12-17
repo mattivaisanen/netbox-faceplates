@@ -39,7 +39,8 @@ device, so it can be changed for that device alone.
 
 ## Auto layouts
 
-Ports are split into blocks by kind and connector type and kept in name
+Ports are split into blocks by kind and connector shape (SC/APC and SC/UPC
+share one grid, only the colour differs) and kept in name
 order (`Port 2` before `Port 10`). Spare width is shared out between columns,
 so the ports use the whole panel. Settings:
 

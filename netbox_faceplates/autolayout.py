@@ -5,8 +5,9 @@ the layout editor can reuse it ("Start from auto layout").
 
 How it places ports:
 
-1. Ports are split into blocks by kind and connector type, so a panel with
-   8 SC/APC and 16 SC/UPC front ports gets two blocks.
+1. Ports are split into blocks by kind and connector shape. Types that fit
+   the same opening share a block: 8 SC/APC and 16 SC/UPC front ports are
+   one grid of 24, only the adapter colour differs.
 2. Inside a block ports keep their natural name order. They fill columns
    ("vertical": 1 above 2) or rows ("horizontal"); "bottom" numbering puts
    port 1 at the bottom of each column. A group size adds a gap after every
@@ -159,10 +160,10 @@ def _options(shape, n, settings, max_height):
 
 
 def _blocks(items):
-    """Split items into blocks of the same kind and connector type, first-seen order."""
+    """Split items into blocks of the same kind and connector shape (any polish), first-seen order."""
     blocks = {}
     for index, item in enumerate(items):
-        blocks.setdefault((item.kind, item.type, item.shape), []).append(index)
+        blocks.setdefault((item.kind, item.shape), []).append(index)
     return list(blocks.items())
 
 
@@ -175,7 +176,7 @@ def _layout_blocks(items, settings, max_width, max_height, spread=False):
     if not blocks:
         return {}, 0, 0
 
-    options = [_options(SHAPES[shape_key], len(indexes), settings, max_height) for (_, _, shape_key), indexes in blocks]
+    options = [_options(SHAPES[shape_key], len(indexes), settings, max_height) for (_, shape_key), indexes in blocks]
 
     def sizes_at(step):
         chosen = []

@@ -11,7 +11,7 @@ def ports(kind, port_type, names):
 
 
 class AutoLayoutTest(SimpleTestCase):
-    def test_patch_panel_gets_one_block_per_connector_type(self):
+    def test_patch_panel_mixed_polish_shares_one_grid(self):
         items = ports('frontport', 'lc-apc', [f'A{i}' for i in range(1, 11)])
         items += ports('frontport', 'lc-upc', [f'B{i}' for i in range(1, 7)])
         blanks = []
@@ -23,8 +23,8 @@ class AutoLayoutTest(SimpleTestCase):
         # Duplex adapters: port 1 above port 2, port 3 below them, in the same column.
         self.assertEqual(rects[0].x, rects[1].x)
         self.assertLess(rects[0].y, rects[1].y)
-        # The UPC block starts to the right of the whole APC block, after a gap.
-        self.assertGreater(rects[10].x, rects[9].x + rects[9].w + 10)
+        # UPC ports continue the APC grid with the same column spacing, no extra gap.
+        self.assertAlmostEqual(rects[10].x - rects[8].x, rects[2].x - rects[0].x)
         # Everything stays between the rack ears.
         self.assertGreaterEqual(min(r.x for r in rects), EAR_WIDTH)
         self.assertLessEqual(max(r.x + r.w for r in rects), FACE_WIDTH - EAR_WIDTH)

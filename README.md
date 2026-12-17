@@ -15,9 +15,9 @@ look at the rack shows which ports are taken.
 ## How faceplates are made
 
 - **Automatically**, for any device: the plugin lays out the device's
-  ports by itself, one block per connector type, in port-name order. A
-  fibre panel with SC/APC and SC/UPC ports gets two blocks, green and blue
-  adapters. A few settings per device type tune it: number of rows, port 1
+  ports by itself, one block per connector shape, in port-name order. A
+  fibre panel with SC/APC and SC/UPC ports gets one continuous grid of
+  green and blue adapters. A few settings per device type tune it: number of rows, port 1
   above or beside port 2, gaps after every N ports, ports stacked into
   duplex or larger adapters, and whether numbering
   starts at the top or bottom.
