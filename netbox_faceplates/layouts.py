@@ -81,7 +81,12 @@ def build_face(face, device=None, device_type=None, layout=None, user=None, deta
         result.picture = picture_of(layout, device_type, face)
         _place_manual(result, items, layout)
     else:
-        rects = autolayout.auto_layout(items, settings_of(layout), device_type.u_height, blanks=result.blanks)
+        positions = {}
+        rects = autolayout.auto_layout(items, settings_of(layout), device_type.u_height, blanks=result.blanks,
+                                       positions=positions)
+        # Show the panel position each port was given, so a misread name is easy to spot.
+        for index, position in positions.items():
+            items[index].rows.insert(0, {'label': _('Position'), 'text': str(position), 'url': ''})
         result.placed = [(item, rect) for item, rect in zip(items, rects) if rect is not None]
     # Bays first, so the ports of their modules are drawn on top of them.
     result.placed.sort(key=lambda pair: pair[0].kind != PortKindChoices.MODULEBAY)

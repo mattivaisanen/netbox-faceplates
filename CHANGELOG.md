@@ -10,7 +10,7 @@ Fixed:
 - Faceplate tab takes less room: one slim row with the side switch, a legend of only what this side shows (with counts), and layout actions in a small menu.
 - Hover card opens under the mouse pointer.
 - Editor: place ports as a block (select by type, rows, groups), stretch its spacing from the frame edges, adjustable group gap; box select, undo, zoom; ports of one type share one size.
-- "Expected ports" auto layout setting: positions without a port in NetBox are drawn as blank covers.
+- "Expected ports" auto layout setting: positions without a port in NetBox are drawn as blank covers, in place when port names carry the position.
 - Auto layouts keep connectors of one shape on one grid (e.g. LC/APC and LC/UPC), with no gap between types.
 - Auto layouts spread ports across the full panel width.
 - "Ports per adapter" auto layout setting: stacks consecutive ports as one adapter (e.g. 2 for duplex fibre), adapters filling columns top to bottom.

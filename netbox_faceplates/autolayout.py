@@ -18,8 +18,10 @@ How it places ports:
    Nothing is paired unless this is set.
 4. With no row count set, each block takes as few rows as let everything
    fit across the faceplate, shrinking a little rather than using one long row.
-5. "Expected ports" adds blank positions after the last port, so a panel
-   with only some adapters fitted still shows its full size.
+5. "Expected ports" adds blank positions, so a panel with only some
+   adapters fitted still shows its full size. Ports numbered 1..N go to
+   their own position (a gap in the numbers is a blank in place); otherwise
+   the blanks follow the last port.
 6. Spare width is shared out between the columns, so ports use the whole
    panel like real hardware (up to a limit, so a few ports don't drift apart).
 7. Module bays become plates; an installed module's ports are laid out the
@@ -28,6 +30,7 @@ How it places ports:
    still not fit between the rack ears.
 """
 import math
+import re
 from dataclasses import dataclass, replace
 
 from .connectors import EAR_WIDTH, FACE_WIDTH, SHAPES, UNIT_HEIGHT
@@ -216,32 +219,107 @@ def _layout_blocks(items, settings, max_width, max_height, spread=False):
     return rects, x - BLOCK_GAP - extra, tallest
 
 
-def blanks_for(items, settings):
+def _slots(names, expected, adapter_ports):
     """
-    Blank positions to reach settings.expected_ports, shaped like the last
-    port outside a module bay (so they join its block), or generic ones.
+    Panel positions (1..expected) read from port names, or None when the
+    names don't give a clear answer. Numbers that are the same on every port
+    ("1/0" in GigabitEthernet1/0/3) are ignored:
+
+    - one number varies: it is the position ("LC 37", "Gi1/0/3", "1/12");
+    - two vary: adapter and fibre within it ("1-2", "Port 3 Fiber 2"), so
+      position = (adapter - 1) * ports per adapter + fibre;
+    - anything else, or two ports on one position: None.
+
+    Numbering may start at 0 or 1.
+    """
+    numbers = [[int(n) for n in re.findall(r'\d+', name or '')] for name in names]
+    if not numbers or len({len(n) for n in numbers}) != 1:
+        return None
+    varying = [i for i in range(len(numbers[0])) if len({n[i] for n in numbers}) > 1]
+
+    def from_one(column):
+        values = [n[column] for n in numbers]
+        return [v + 1 for v in values] if min(values) == 0 else values
+
+    if len(varying) == 1:
+        slots = from_one(varying[0])
+    elif len(varying) == 2:
+        adapters, fibres = from_one(varying[0]), from_one(varying[1])
+        per_adapter = adapter_ports if adapter_ports and adapter_ports > 1 else max(fibres)
+        if max(fibres) > per_adapter:
+            return None
+        slots = [(a - 1) * per_adapter + f for a, f in zip(adapters, fibres)]
+    else:
+        return None
+    if len(set(slots)) != len(slots) or min(slots) < 1 or max(slots) > expected:
+        return None
+    return slots
+
+
+def _with_blanks(items, settings):
+    """
+    Items in layout order with blank positions added up to "Expected ports".
+    Returns (items, origin) where origin[i] is the index in the input, or
+    None for a blank.
+
+    When the port names give each port outside a module bay its own position
+    (see _slots), port N goes to position N and missing positions become
+    blanks in place (adapters taken out of the middle of a panel). Otherwise
+    ports keep their order and the blanks go after the last one.
     """
     bay_names = {item.name for item in items if item.kind == 'modulebay'}
-    plain = [item for item in items if item.kind != 'modulebay' and item.bay not in bay_names]
-    missing = (settings.expected_ports or 0) - len(plain)
-    if missing <= 0:
-        return []
-    last = plain[-1] if plain else None
-    like = Blank(last.kind, last.type, last.shape) if last else Blank('frontport', '', 'generic')
-    return [replace(like) for _ in range(missing)]
+    plain = [i for i, item in enumerate(items) if item.kind != 'modulebay' and item.bay not in bay_names]
+    rest = [i for i in range(len(items)) if i not in set(plain)]
+    expected = settings.expected_ports or 0
+    if expected <= len(plain):
+        return list(items), list(range(len(items)))
+
+    numbers = _slots([items[i].name for i in plain], expected, settings.adapter_ports)
+    if numbers:
+        slots = [None] * expected
+        for i, n in zip(plain, numbers):
+            slots[n - 1] = i
+    else:
+        slots = plain + [None] * (expected - len(plain))
+
+    def blank_near(position):
+        # Shaped like the nearest port before it (else after it), so it joins that port's block.
+        for j in list(range(position - 1, -1, -1)) + list(range(position + 1, len(slots))):
+            if slots[j] is not None:
+                port = items[slots[j]]
+                return Blank(port.kind, port.type, port.shape)
+        return Blank('frontport', '', 'generic')
+
+    ordered = [items[i] if i is not None else blank_near(pos) for pos, i in enumerate(slots)]
+    return ordered + [items[i] for i in rest], slots + rest
 
 
-def auto_layout(items, settings=None, u_height=1, blanks=None):
+def auto_layout(items, settings=None, u_height=1, blanks=None, positions=None):
     """
     Positions for a faceplate. `items` are objects with kind, name, type,
     shape and bay (ports.PortInfo); module bays have kind 'modulebay'.
     Returns a list with a Rect (faceplate units) or None for each item.
     Pass a list as `blanks` to get the Rects of blank positions
-    ("Expected ports") appended to it.
+    ("Expected ports") appended to it, and a dict as `positions` to get
+    {item index: panel position} for the ports placed by "Expected ports".
     """
     settings = settings or Settings()
-    extra = blanks_for(items, settings)
-    items = list(items) + extra
+    ordered, origin = _with_blanks(items, settings)
+    if positions is not None and len(ordered) > len(items):
+        positions.update({index: pos + 1 for pos, index in enumerate(origin[:settings.expected_ports])
+                          if index is not None})
+    rects = _auto_layout(ordered, settings, u_height)
+    result = [None] * len(items)
+    for rect, index in zip(rects, origin):
+        if index is not None:
+            result[index] = rect
+        elif blanks is not None and rect is not None:
+            blanks.append(rect)
+    return result
+
+
+def _auto_layout(items, settings, u_height):
+    """auto_layout without blanks: a Rect or None for each item, in order."""
     height = face_height(u_height)
     max_width = FACE_WIDTH - 2 * (EAR_WIDTH + EDGE)
     max_height = height - 2 * MARGIN_Y
@@ -272,7 +350,7 @@ def auto_layout(items, settings=None, u_height=1, blanks=None):
 
     result = [None] * len(items)
     if not parts:
-        return result[:len(items) - len(extra)]
+        return result
     total = sum(p[2] for p in parts) + BLOCK_GAP * (len(parts) - 1)
     tallest = max(p[3] for p in parts)
     scale = min(1.0, max_width / total if total else 1, max_height / tallest if tallest else 1)
@@ -283,10 +361,6 @@ def auto_layout(items, settings=None, u_height=1, blanks=None):
             if local in rects:
                 result[index] = rects[local].moved(x, top, scale)
         x += (width + BLOCK_GAP) * scale
-    if extra:
-        if blanks is not None:
-            blanks.extend(rect for rect in result[-len(extra):] if rect is not None)
-        result = result[:-len(extra)]
     return result
 
 

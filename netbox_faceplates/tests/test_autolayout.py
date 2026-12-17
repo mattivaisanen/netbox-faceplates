@@ -29,6 +29,15 @@ class AutoLayoutTest(SimpleTestCase):
         self.assertGreaterEqual(min(r.x for r in rects), EAR_WIDTH)
         self.assertLessEqual(max(r.x + r.w for r in rects), FACE_WIDTH - EAR_WIDTH)
 
+    def test_expected_ports_leave_missing_numbers_blank_in_place(self):
+        # Adapters 3 and 4 are missing from a 6-adapter panel: their positions stay blank.
+        names = [f'Port {a} Fiber {f}' for a in (1, 2, 5, 6) for f in (1, 2)]
+        items = ports('frontport', 'lc-upc', names)
+        blanks = []
+        rects = auto_layout(items, Settings(adapter_ports=2, expected_ports=12), blanks=blanks)
+        self.assertEqual(len(blanks), 4)
+        self.assertTrue(all(rects[3].x < b.x < rects[4].x for b in blanks))
+
     def test_switch_groups_and_bottom_numbering(self):
         items = ports('interface', '1000base-t', [f'1/1/{i}' for i in range(1, 49)])
         rects = auto_layout(items, Settings(rows=2, group_size=8, numbering_start='bottom'))

@@ -53,8 +53,13 @@ so the ports use the whole panel. Settings:
   adapter, ports 3 and 4 the one below it, and the next column starts to the
   right. Empty: every port is drawn on its own.
 - **Expected ports**: how many ports the hardware has room for. Positions
-  NetBox has no port for are drawn as blank covers after the last port, so a
-  half-fitted panel still shows its full size.
+  NetBox has no port for are drawn as blank covers, so a half-fitted panel
+  still shows its full size. Each port's position is read from its name:
+  numbers shared by every port are ignored (`1/0` in `GigabitEthernet1/0/3`),
+  one changing number is the position (`3`), and two are adapter and fibre
+  (`2-1`, `Port 2 Fiber 1`). Missing positions become blanks in place. If the
+  names don't give every port its own position, ports keep their order and
+  the blanks follow the last one. The hover card shows each port's position.
 - **Numbering starts**: *bottom* puts port 1 at the bottom of each column.
 - **Port kinds**: what this side shows. Empty: the plugin's defaults
   (interfaces, front ports, console ports and module bays on the front;
