@@ -196,7 +196,7 @@
   var MAX_ZOOM = 8;
   document.querySelectorAll('.nbf-stage').forEach(function (stage) {
     var svg = stage.querySelector('svg.nbf-face');
-    if (!svg) return;
+    if (!svg || stage.hasAttribute('data-no-zoom')) return;  // the device page preview doesn't zoom
     var box = el('div', { class: 'nbf-zoombox' });
     svg.parentNode.insertBefore(box, svg);
     box.appendChild(svg);

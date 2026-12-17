@@ -4,7 +4,20 @@
 
 {% block panel_content %}
   <link rel="stylesheet" href="{% faceplate_asset 'faceplate.css' %}">
-  <a href="{{ tab_url }}" class="nbf-preview d-block p-2" title="{% trans "Open the Faceplate tab" %}">
-    {% for svg in faces %}{{ svg }}{% endfor %}
-  </a>
+  <div class="nbf-preview p-2">
+    {% for svg in faces %}
+      {# Same structure as the tab, so faceplate.js gives it hover cards. #}
+      <div class="nbf-face-wrap" data-face="{{ forloop.counter0 }}">
+        <div class="nbf-stage" data-no-zoom>
+          {{ svg }}
+          <div class="nbf-hovercard card d-none" role="dialog"></div>
+        </div>
+      </div>
+    {% endfor %}
+    <div class="text-end mt-1"><a href="{{ tab_url }}" class="small">{% trans "Open the Faceplate tab" %} <i class="mdi mdi-arrow-right"></i></a></div>
+  </div>
+  {{ cards|json_script:"nbf-cards" }}
+  {{ cable|json_script:"nbf-cable" }}
+  {% faceplate_strings as nbf_strings %}{{ nbf_strings|json_script:"nbf-strings" }}
+  <script src="{% faceplate_asset 'faceplate.js' %}"></script>
 {% endblock %}

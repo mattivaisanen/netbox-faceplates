@@ -143,8 +143,8 @@ device. NetBox's **Images and Labels** menu works as before.
 
 ## Connecting cables from the faceplate
 
-On a device's Faceplate tab, the hover card of a free port has **Connect
-cable**, which opens NetBox's cable form with that port filled in. To
+On a device's Faceplate tab, and in the preview on the device page, the
+hover card of a free port has **Connect cable**, which opens NetBox's cable form with that port filled in. To
 connect several ports as one cable end (e.g. both fibres of a duplex pair),
 Ctrl-click them or switch on **Select multiple**, then **Connect N ports**.
 Interfaces without a cable have no Trace button; front and rear ports keep

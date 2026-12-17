@@ -11,6 +11,7 @@ Fixed:
 - Hover card opens under the mouse pointer.
 - Port names from templates with `{vc_position}` are shown filled in, and virtual chassis members match their type's manual layout.
 - Editor port list: long names end in an ellipsis (full name on hover), type on its own line.
+- Device page preview: hover cards like the tab (with Connect cable), and a link to the tab.
 - Faceplate tab: Connect cable on free ports, and Ctrl-click / Select multiple to connect several ports as one cable end. No Trace on uncabled interfaces.
 - Optional port numbers beside ports (per auto layout, or per port in the editor).
 - Stacked RJ45 jacks alternate latch up / latch down ("Mirror lower jacks", on by default), on the tab and in the editor.
