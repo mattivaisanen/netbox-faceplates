@@ -74,7 +74,7 @@ image unless you upload another one (PNG, JPEG, GIF or WebP).
 The editor has two modes. In **Bulk** (the default) a click on a port, in
 the list or on the picture, selects every port of its type, so moving,
 stretching and gaps act on all of them. In **Manual** a click selects one
-port. **All of this type** widens any selection to its whole type.
+port.
 
 A row of identical ports is placed as one block:
 

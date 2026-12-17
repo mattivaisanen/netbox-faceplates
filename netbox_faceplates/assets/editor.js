@@ -21,7 +21,7 @@
  *
  * Two modes: Bulk (default) selects every port of a type with one click, so
  * moves, stretching and gaps act on the whole set; Manual selects single
- * ports. "All of this type" widens any selection to its whole type.
+ * ports. "Select" picks every port of a type from a list.
  *
  * Other tools: click or drag on empty picture to place a single port; drag
  * on empty picture with nothing to place to select areas with a box;
@@ -698,9 +698,6 @@
   });
 
   $('nbf-filter').addEventListener('input', drawList);
-  $('nbf-select-type').addEventListener('click', function () {
-    if (selection.length) setSelection(sameType(selection[0], false));
-  });
   document.querySelectorAll('[name="nbf-mode"]').forEach(function (radio) {
     radio.addEventListener('change', function (e) { mode = e.target.value; draw(); });
   });
