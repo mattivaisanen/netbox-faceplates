@@ -6,8 +6,6 @@ from django.db import migrations, models
 class Migration(migrations.Migration):
 
     dependencies = [
-        ("dcim", "0251_fix_ltree_cascade_triggers"),
-        ("extras", "0145_taggeditem_object_id_bigint"),
         ("netbox_faceplates", "0008_number_size_default"),
     ]
 
