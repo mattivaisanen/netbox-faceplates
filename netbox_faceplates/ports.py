@@ -77,6 +77,7 @@ class PortInfo:
     model: str = ''
     # Side its number is written on ('left', 'top', 'right', 'bottom'), or '' for none.
     label: str = ''
+    label_size: float = 0  # its font size; 0: render.LABEL_SIZE
 
     @property
     def layout_name(self):

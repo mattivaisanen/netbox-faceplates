@@ -39,6 +39,8 @@ GROUP_GAP = 14  # extra space between groups inside a block
 BLOCK_GAP = 30  # space between blocks
 EDGE = 16  # space between the ears and the first or last port
 MARGIN_Y = 10  # space above and below the ports
+LABEL_GAP = 3  # space between a port and its number
+LABEL_DIGIT = 0.62  # width of one digit, as a share of the font size
 MAX_SPREAD = 2  # when spreading, a column gap grows by at most this many port widths
 EMPTY_BAY = (120, 60)  # size of an empty module bay plate
 BAY_PADDING = 8
@@ -64,6 +66,17 @@ class Settings:
     adapter_ports: int = 1
     expected_ports: int = None
     spread: bool = True
+    label_side: str = ''  # port numbers beside ports: room is kept for them on that side
+    label_size: float = 11  # font size of the numbers
+
+
+def number_sides(side, ports):
+    """
+    Where the ports of one unit (top to bottom) get their numbers: a side
+    each, or None for none. Adapters are numbered once, so only their first
+    port carries the number, written beside the whole adapter.
+    """
+    return [side or None] + [None] * (ports - 1)
 
 
 @dataclass
@@ -89,17 +102,32 @@ class Unit:
     gap_x: float
     gap_y: float
     ports: int = 1
+    room: tuple = (0, 0, 0, 0)  # room kept for port numbers: left, top, right, bottom
 
 
 ADAPTER_GAP_Y = 8  # space between adapters stacked in one column
 
 
-def _unit(shape, settings):
-    """The unit for a shape: a single port, or an adapter when "ports per adapter" is set."""
+def _unit(shape, settings, count=1):
+    """
+    The unit for a shape: a single port, or an adapter when "ports per adapter"
+    is set, with room around it for port numbers (count = ports in the block,
+    for how many digits they have).
+    """
     ports = max(1, settings.adapter_ports or 1)
-    if ports == 1:
-        return Unit(shape.width, shape.height, shape.gap_x, shape.gap_y)
-    return Unit(shape.width, shape.height * ports, shape.gap_x, max(shape.gap_y, ADAPTER_GAP_Y), ports=ports)
+    gap_x, gap_y = shape.gap_x, shape.gap_y if ports == 1 else max(shape.gap_y, ADAPTER_GAP_Y)
+    sides = set(number_sides(settings.label_side, ports)) - {None}
+    highest = max(count, settings.expected_ports or 0)
+    highest = math.ceil(highest / ports)  # adapters are numbered, not their ports
+    size = settings.label_size or 11
+    across = math.ceil(size * LABEL_DIGIT * len(str(highest))) + LABEL_GAP + 2
+    down = math.ceil(size) + LABEL_GAP
+    room = tuple(across if s in sides and s in ('left', 'right') else down if s in sides else 0
+                 for s in ('left', 'top', 'right', 'bottom'))
+    # Numbers sit in the gaps between ports, so they never run into the next one.
+    gap_x += room[0] + room[2]
+    gap_y += room[1] + room[3]
+    return Unit(shape.width, shape.height * ports, gap_x, gap_y, ports=ports, room=room)
 
 
 def _per_group(unit, count, rows, settings):
@@ -118,8 +146,10 @@ def _block_size(unit, n, rows, settings):
     cols = math.ceil(count / rows)
     per_group = _per_group(unit, count, rows, settings)
     gaps = (cols - 1) // per_group if per_group else 0
-    width = cols * (unit.width + unit.gap_x) - unit.gap_x + gaps * GROUP_GAP
-    height = rows * (unit.height + unit.gap_y) - unit.gap_y
+    left, top, right, bottom = unit.room
+    # The outer edges keep room for numbers too; inside, the gaps already include it.
+    width = cols * (unit.width + unit.gap_x) - unit.gap_x + gaps * GROUP_GAP + left + right
+    height = rows * (unit.height + unit.gap_y) - unit.gap_y + top + bottom
     return width, height
 
 
@@ -139,8 +169,8 @@ def _place_block(unit, n, rows, settings):
             row, col = divmod(u, cols)
         if bottom:
             row = rows - 1 - row
-        x = col * (unit.width + unit.gap_x) + (col // per_group if per_group else 0) * GROUP_GAP
-        y = row * (unit.height + unit.gap_y)
+        x = unit.room[0] + col * (unit.width + unit.gap_x) + (col // per_group if per_group else 0) * GROUP_GAP
+        y = unit.room[1] + row * (unit.height + unit.gap_y)
         # Ports inside an adapter run top to bottom (bottom to top with "bottom" numbering).
         part = unit.height / unit.ports
         k = unit.ports - 1 - k if bottom else k
@@ -150,7 +180,7 @@ def _place_block(unit, n, rows, settings):
 
 def _options(shape, n, settings, max_height):
     """(unit, rows) arrangements for a block, in the order they are tried."""
-    unit = _unit(shape, settings)
+    unit = _unit(shape, settings, n)
     count = math.ceil(n / unit.ports)
     max_rows = max(1, int((max_height + unit.gap_y) // (unit.height + unit.gap_y)))
     if unit.ports > 1:
@@ -305,14 +335,15 @@ def _with_blanks(items, settings):
     return ordered + [items[i] for i in rest], slots + rest
 
 
-def auto_layout(items, settings=None, u_height=1, blanks=None, positions=None):
+def auto_layout(items, settings=None, u_height=1, blanks=None, positions=None, blank_positions=None):
     """
     Positions for a faceplate. `items` are objects with kind, name, type,
     shape and bay (ports.PortInfo); module bays have kind 'modulebay'.
     Returns a list with a Rect (faceplate units) or None for each item.
     Pass a list as `blanks` to get the Rects of blank positions
     ("Expected ports") appended to it, and a dict as `positions` to get
-    {item index: panel position} for the ports placed by "Expected ports".
+    {item index: panel position} for the ports placed by "Expected ports",
+    and a list as `blank_positions` for the panel position of each blank.
     """
     settings = settings or Settings()
     ordered, origin = _with_blanks(items, settings)
@@ -321,11 +352,13 @@ def auto_layout(items, settings=None, u_height=1, blanks=None, positions=None):
                           if index is not None})
     rects = _auto_layout(ordered, settings, u_height)
     result = [None] * len(items)
-    for rect, index in zip(rects, origin):
+    for position, (rect, index) in enumerate(zip(rects, origin), start=1):
         if index is not None:
             result[index] = rect
         elif blanks is not None and rect is not None:
             blanks.append(rect)
+            if blank_positions is not None:
+                blank_positions.append(position)
     return result
 
 

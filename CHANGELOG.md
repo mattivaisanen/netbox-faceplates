@@ -13,7 +13,8 @@ Fixed:
 - Editor port list: long names end in an ellipsis (full name on hover), type on its own line.
 - Device page preview: hover cards like the tab (with Connect cable), and a link to the tab.
 - Faceplate tab: Connect cable on free ports, and Ctrl-click / Select multiple to connect several ports as one cable end. No Trace on uncabled interfaces.
-- Optional port numbers beside ports (per auto layout, or per port in the editor).
+- Optional port numbers beside ports (per auto layout, or per port in the editor): one number per port, or per adapter when ports per adapter is set; aligned, with room kept between rows; adjustable size, in NetBox's font.
+- Layout form: essentials first, only the settings of the chosen mode shown, rarely used options under Advanced.
 - Stacked RJ45 jacks alternate latch up / latch down ("Mirror lower jacks", on by default), on the tab and in the editor.
 - Manual layouts draw ports as connector outlines over the picture (filled with the plug colour when cabled); the editor shows the same outlines.
 - Faceplate tab and editor: scroll-wheel zoom with panning; the view grows taller while zoomed.

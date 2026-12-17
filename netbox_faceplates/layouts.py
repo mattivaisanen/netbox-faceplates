@@ -13,7 +13,7 @@ from django.utils.translation import gettext as _
 
 from . import autolayout, ports
 from .choices import FaceChoices, ModeChoices, PortKindChoices
-from .connectors import FACE_WIDTH
+from .connectors import FACE_WIDTH, SHAPES
 from .models import FaceplateLayout
 
 
@@ -32,8 +32,19 @@ class Face:
     unplaced: list = field(default_factory=list)
     # Rects of blank positions (auto layouts with "Expected ports").
     blanks: list = field(default_factory=list)
+    # Port numbers of an auto layout (manual layouts set them per port).
+    labels: list = field(default_factory=list)
     # Draw the lower jack of stacked RJ45 pairs upside down (latch down).
     mirror_rows: bool = True
+
+
+@dataclass
+class Label:
+    """A port or adapter number, written on one side of a rect."""
+    text: str
+    side: str
+    rect: object
+    size: float
 
 
 def default_kinds(face):
@@ -59,6 +70,7 @@ def settings_of(layout):
     return autolayout.Settings(
         rows=layout.rows, flow=layout.flow, group_size=layout.group_size, numbering_start=layout.numbering_start,
         adapter_ports=layout.adapter_ports or 1, expected_ports=layout.expected_ports,
+        label_side=layout.label_side, label_size=layout.label_size,
     )
 
 
@@ -84,19 +96,54 @@ def build_face(face, device=None, device_type=None, layout=None, user=None, deta
         result.picture = picture_of(layout, device_type, face)
         _place_manual(result, items, layout)
     else:
-        positions = {}
+        positions, blank_positions = {}, []
         rects = autolayout.auto_layout(items, settings_of(layout), device_type.u_height, blanks=result.blanks,
-                                       positions=positions)
+                                       positions=positions, blank_positions=blank_positions)
         # Show the panel position each port was given, so a misread name is easy to spot.
         for index, position in positions.items():
             items[index].rows.insert(0, {'label': _('Position'), 'text': str(position), 'url': ''})
-        result.placed = [(item, rect) for item, rect in zip(items, rects) if rect is not None]
         if layout is not None and layout.label_side:
-            for item, _rect in result.placed:
-                item.label = layout.label_side
+            _number_auto(result, items, rects, positions, blank_positions, layout)
+        result.placed = [(item, rect) for item, rect in zip(items, rects) if rect is not None]
     # Bays first, so the ports of their modules are drawn on top of them.
     result.placed.sort(key=lambda pair: pair[0].kind != PortKindChoices.MODULEBAY)
     return result
+
+
+def _number_auto(result, items, rects, positions, blank_positions, layout):
+    """
+    Port numbers for an auto layout, added to result.labels. A number is the
+    panel position: from "Expected ports" when set (blanks are numbered too),
+    else read from the names (see autolayout._slots), else the place in the
+    list. With ports per adapter set, each adapter is numbered once instead
+    (1-48 on a 96-fibre panel), beside the whole adapter.
+    """
+    per = layout.adapter_ports or 1
+    plain = [i for i, item in enumerate(items)
+             if rects[i] is not None and item.kind != PortKindChoices.MODULEBAY and not item.bay]
+    if not plain:
+        return
+    if positions:
+        slots = [positions.get(i) for i in plain]
+    else:
+        slots = autolayout._slots([items[i].name for i in plain], 10 ** 6, per)
+    if not slots or not all(slots):
+        slots = list(range(1, len(plain) + 1))
+
+    # Everything at a panel position: ports and blanks, grouped by adapter.
+    spots = [(slot, rects[i]) for i, slot in zip(plain, slots)] + list(zip(blank_positions, result.blanks))
+    adapters = {}
+    for slot, rect in spots:
+        adapters.setdefault((slot - 1) // per, []).append(rect)
+
+    # Numbers shrink with the ports when a crowded layout is scaled down to fit.
+    first = items[plain[0]]
+    size = layout.label_size * min(1.0, rects[plain[0]].w / SHAPES[first.shape].width)
+    for adapter, box in sorted(adapters.items()):
+        x1, y1 = min(r.x for r in box), min(r.y for r in box)
+        x2, y2 = max(r.x + r.w for r in box), max(r.y + r.h for r in box)
+        result.labels.append(Label(str(adapter + 1), layout.label_side, autolayout.Rect(x1, y1, x2 - x1, y2 - y1),
+                                   size))
 
 
 def picture_of(layout, device_type, face):
@@ -115,7 +162,7 @@ def _place_manual(result, items, layout):
         spot = spots.get((item.kind, item.layout_name))
         if spot is None:
             return None
-        item.label = spot.label_side
+        item.label, item.label_size = spot.label_side, layout.label_size
         return autolayout.Rect(spot.x * FACE_WIDTH, spot.y * result.height,
                                spot.width * FACE_WIDTH, spot.height * result.height)
 

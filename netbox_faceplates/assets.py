@@ -18,6 +18,7 @@ FILES = {
     'faceplate.css': 'text/css',
     'faceplate.js': 'text/javascript',
     'editor.js': 'text/javascript',
+    'layout_form.js': 'text/javascript',
 }
 
 

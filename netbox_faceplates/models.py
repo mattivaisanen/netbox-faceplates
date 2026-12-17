@@ -76,8 +76,13 @@ class FaceplateLayout(NetBoxModel):
         help_text=_('What this face shows. Empty: the plugin defaults for the face.'),
     )
     label_side = models.CharField(
-        verbose_name=_('port numbers'), max_length=10, choices=LabelSideChoices, blank=True,
-        help_text=_('Auto layouts: write each port\'s number on this side of it. Empty: no numbers.'),
+        verbose_name=_('side'), max_length=10, choices=LabelSideChoices, blank=True,
+        help_text=_('Auto layouts: write the numbers on this side. Ports are numbered one by one, or adapters '
+                    'once each when ports per adapter is set. Manual layouts set it per port in the editor.'),
+    )
+    label_size = models.PositiveSmallIntegerField(
+        verbose_name=_('size'), default=11, validators=[MinValueValidator(6), MaxValueValidator(40)],
+        help_text=_('Font size of the port numbers, in faceplate units (a 1U face is 92 high).'),
     )
     mirror_rows = models.BooleanField(
         verbose_name=_('mirror lower jacks'), default=True,

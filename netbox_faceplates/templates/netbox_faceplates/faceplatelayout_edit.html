@@ -1,0 +1,7 @@
+{% extends 'generic/object_edit.html' %}
+{% load netbox_faceplates %}
+
+{% block content %}
+  {{ block.super }}
+  <script src="{% faceplate_asset 'layout_form.js' %}"></script>
+{% endblock content %}

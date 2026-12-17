@@ -138,7 +138,7 @@ class DeviceOverrideView(ConditionalLoginRequiredMixin, View):
             layout = FaceplateLayout(device=device, face=face)
             if source is not None:
                 copied = ('mode', 'rows', 'flow', 'group_size', 'adapter_ports', 'expected_ports', 'numbering_start',
-                          'editor_blocks', 'mirror_rows', 'label_side',
+                          'editor_blocks', 'mirror_rows', 'label_side', 'label_size',
                           'port_kinds', 'description')
                 for name in copied:
                     setattr(layout, name, getattr(source, name))
@@ -209,6 +209,7 @@ class FaceplateLayoutView(generic.ObjectView):
 class FaceplateLayoutEditView(generic.ObjectEditView):
     queryset = FaceplateLayout.objects.all()
     form = forms.FaceplateLayoutForm
+    template_name = 'netbox_faceplates/faceplatelayout_edit.html'  # adds layout_form.js
 
     def get_return_url(self, request, obj=None):
         # A new manual layout goes straight on to the editor.

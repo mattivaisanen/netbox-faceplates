@@ -25,20 +25,25 @@ class FaceplateLayoutForm(NetBoxModelForm):
         help_text=_('What this face shows. None picked: the plugin defaults for the face.'),
     )
 
+    # Essentials first, then the settings of the chosen mode (the other mode's
+    # section is hidden by layout_form.js), then numbers, then rarely used options.
     fieldsets = (
-        FieldSet('device_type', 'device', 'face', 'mode', 'mirror_rows', 'description', 'tags', name=_('Layout')),
+        FieldSet('device_type', 'device', 'face', 'mode', 'description', 'tags', name=_('Layout')),
         FieldSet('image', name=_('Manual layout')),
         FieldSet(
-            'rows', 'flow', 'group_size', 'adapter_ports', 'expected_ports', 'numbering_start', 'port_kinds',
-            'label_side', name=_('Auto layout'),
+            'adapter_ports', 'expected_ports', 'rows', 'flow', 'group_size', 'numbering_start',
+            name=_('Auto layout'),
         ),
+        FieldSet('label_side', 'label_size', name=_('Port numbers')),
+        FieldSet('port_kinds', 'mirror_rows', name=_('Advanced')),
     )
 
     class Meta:
         model = FaceplateLayout
         fields = (
             'device_type', 'device', 'face', 'mode', 'image', 'rows', 'flow', 'group_size', 'adapter_ports',
-            'expected_ports', 'numbering_start', 'port_kinds', 'label_side', 'mirror_rows', 'description',
+            'expected_ports', 'numbering_start', 'port_kinds', 'label_side', 'label_size',
+            'mirror_rows', 'description',
             'tags',
         )
 
