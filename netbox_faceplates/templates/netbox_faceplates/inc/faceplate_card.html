@@ -1,0 +1,81 @@
+{% load i18n %}
+{% load netbox_faceplates %}
+{# The faceplate card shared by the device and device type tabs. Needs `faces` and `cards`. #}
+<link rel="stylesheet" href="{% faceplate_asset 'faceplate.css' %}">
+<div class="card nbf-card">
+  <div class="nbf-toolbar">
+    <div class="btn-group btn-group-sm" role="group" aria-label="{% trans "Side" %}">
+      {% for f in faces %}
+        <button type="button" class="btn btn-outline-primary nbf-side{% if forloop.first %} active{% endif %}" data-face="{{ forloop.counter0 }}" aria-pressed="{% if forloop.first %}true{% else %}false{% endif %}">{{ f.name }}</button>
+      {% endfor %}
+    </div>
+    {% for f in faces %}
+      {# What this side shows, with counts: only entries that occur on it. #}
+      <div class="nbf-legend{% if not forloop.first %} d-none{% endif %}" data-face="{{ forloop.counter0 }}">
+        {% for entry in f.legend %}
+          <span><i class="nbf-swatch {{ entry.css }}"{% if entry.colour %} style="background:{{ entry.colour }}"{% endif %}></i>{{ entry.label }}{% if entry.count is not None %} <strong>{{ entry.count }}</strong>{% endif %}</span>
+        {% endfor %}
+      </div>
+    {% endfor %}
+    {% if cable %}
+      {# Pick several free ports (Ctrl-click, or this toggle) and connect them as one cable's A side. #}
+      <div class="d-flex gap-2 align-items-center ms-auto">
+        <button type="button" class="btn btn-sm btn-ghost-secondary" id="nbf-pick-mode" aria-pressed="false" title="{% trans "Or Ctrl-click ports" %}">
+          <i class="mdi mdi-checkbox-multiple-outline"></i> {% trans "Select multiple" %}
+        </button>
+        <a class="btn btn-sm btn-primary d-none" id="nbf-connect-picked" href="#"><i class="mdi mdi-ethernet-cable"></i> <span></span></a>
+      </div>
+    {% endif %}
+    {% for f in faces %}
+      {# Layout actions are rarely needed here, so they sit in a small menu. #}
+      {% if f.editor_url or f.own_layout and f.can_change or f.layout and not f.own_layout or f.add_url %}
+        <div class="dropdown{% if not cable %} ms-auto{% endif %} nbf-face-actions{% if not forloop.first %} d-none{% endif %}" data-face="{{ forloop.counter0 }}">
+          <button type="button" class="btn btn-sm btn-ghost-secondary" data-bs-toggle="dropdown" aria-expanded="false" aria-label="{% trans "Layout" %}" title="{{ f.face.source }}">
+            <i class="mdi mdi-dots-vertical"></i>
+          </button>
+          <ul class="dropdown-menu dropdown-menu-end">
+            <li><h6 class="dropdown-header">{{ f.face.source }}</h6></li>
+            {% if f.own_layout and f.can_change %}
+              {% if f.editor_url %}
+                <li><a class="dropdown-item" href="{{ f.editor_url }}"><i class="mdi mdi-pencil"></i> {% trans "Edit layout" %}</a></li>
+              {% endif %}
+              <li><a class="dropdown-item" href="{% url 'plugins:netbox_faceplates:faceplatelayout_edit' pk=f.layout.pk %}?return_url={{ request.path }}"><i class="mdi mdi-cog"></i> {% trans "Layout settings" %}</a></li>
+            {% elif f.layout and not f.own_layout %}
+              <li><a class="dropdown-item" href="{% url 'dcim:devicetype_faceplate' pk=object.device_type.pk %}"><i class="mdi mdi-pencil"></i> {% trans "Edit type layout" %}</a></li>
+              {% if can_override %}
+                <li>
+                  <form method="post" action="{% url 'plugins:netbox_faceplates:device_override' pk=object.pk face=f.face.face %}">
+                    {% csrf_token %}
+                    <button type="submit" class="dropdown-item"><i class="mdi mdi-content-copy"></i> {% trans "Own layout for this device" %}</button>
+                  </form>
+                </li>
+              {% endif %}
+            {% elif f.add_url %}
+              <li><a class="dropdown-item" href="{{ f.add_url }}"><i class="mdi mdi-plus-thick"></i> {% trans "Add layout" %}</a></li>
+            {% endif %}
+          </ul>
+        </div>
+      {% endif %}
+    {% endfor %}
+  </div>
+  <div class="nbf-body">
+    {% for f in faces %}
+      <div class="nbf-face-wrap{% if not forloop.first %} d-none{% endif %}" data-face="{{ forloop.counter0 }}">
+        <div class="nbf-stage">
+          {{ f.svg }}
+          <div class="nbf-hovercard card d-none" role="dialog"></div>
+        </div>
+        {% if f.unplaced %}
+          <div class="small text-muted mt-1">
+            {% trans "Not placed in this layout" %}:
+            {% for item in f.unplaced %}<span class="badge text-bg-secondary me-1">{{ item.name }}</span>{% endfor %}
+          </div>
+        {% endif %}
+      </div>
+    {% endfor %}
+  </div>
+</div>
+{{ cards|json_script:"nbf-cards" }}
+{{ cable|json_script:"nbf-cable" }}
+{% faceplate_strings as nbf_strings %}{{ nbf_strings|json_script:"nbf-strings" }}
+<script src="{% faceplate_asset 'faceplate.js' %}"></script>

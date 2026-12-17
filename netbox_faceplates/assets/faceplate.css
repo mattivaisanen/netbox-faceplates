@@ -1,0 +1,107 @@
+/* Faceplate tab, layout preview and editor. Class prefix nbf-; colours from Tabler variables so light and dark themes work. */
+
+.nbf-stage { position: relative; }
+.nbf-stage svg.nbf-face { display: block; width: 100%; height: auto; }
+/* The zoom box keeps the unzoomed size; the faceplate is scaled inside it. */
+.nbf-zoombox { position: relative; overflow: hidden; border-radius: 2px; }
+.nbf-zoombox > svg.nbf-face { display: block; width: 100%; height: auto; transform-origin: 0 0; }
+.nbf-stage.nbf-zoomed .nbf-zoombox > svg.nbf-face { cursor: grab; }
+.nbf-zoom-reset { position: absolute; top: 4px; right: 4px; padding: 0 .35rem; opacity: .85; }
+
+/* Ports on the tab: pointer, a ring on hover and keyboard focus. */
+.nbf-port { cursor: pointer; outline: none; }
+.nbf-ring { stroke: none; pointer-events: none; }
+.nbf-port:hover > .nbf-ring, .nbf-port:focus-visible > .nbf-ring, .nbf-port.nbf-active > .nbf-ring {
+  stroke: var(--tblr-primary, #1c64b8); stroke-width: 2.5;
+}
+
+.nbf-stage > .nbf-hovercard {
+  position: absolute; margin: 0; z-index: 20; width: 320px; max-width: 90vw;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, .18);
+}
+.nbf-hovercard .card-header { display: flex; align-items: center; gap: .5rem; padding: .5rem .75rem; }
+.nbf-hovercard .card-body { padding: .5rem .75rem .75rem; }
+.nbf-hovercard dl { display: grid; grid-template-columns: 96px 1fr; gap: .25rem .6rem; margin: 0 0 .6rem; font-size: .85rem; }
+.nbf-hovercard dt { color: var(--tblr-secondary, #566070); font-weight: normal; }
+.nbf-hovercard dd { margin: 0; overflow-wrap: anywhere; }
+.nbf-badge-connected { background: #5ee07a; color: #0d2b16; }
+.nbf-badge-planned { background: #f59f00; color: #1d273b; }
+.nbf-badge-free { background: var(--tblr-bg-surface-secondary, #eef1f4); color: var(--tblr-body-color, #1d273b); }
+.nbf-badge-disabled { background: #d63939; color: #fff; }
+
+/* Tab toolbar: side switch, legend with counts, layout menu. One slim row. */
+.nbf-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem 1rem; padding: .5rem .75rem; }
+.nbf-body { padding: 0 .75rem .75rem; }
+.nbf-legend { display: flex; flex-wrap: wrap; gap: .2rem .9rem; font-size: .75rem; color: var(--tblr-secondary, #566070); }
+.nbf-legend span { display: inline-flex; align-items: center; gap: .3rem; }
+.nbf-legend strong { color: var(--tblr-body-color, inherit); font-weight: 600; }
+.nbf-swatch { display: inline-block; width: 11px; height: 9px; border-radius: 2px; border: 1px solid transparent; }
+.nbf-swatch-connected { background: #5ee07a; border-color: #1d6b35; }
+.nbf-swatch-planned { background: #f59f00; }
+.nbf-swatch-free { background: #08090b; border-color: #5b616b; }
+.nbf-swatch-disabled {
+  background: linear-gradient(to top right, transparent 40%, #ff4d4d 40%, #ff4d4d 60%, transparent 60%), #08090b;
+}
+
+/* Layout editor */
+.nbf-editor { display: flex; flex-direction: column; gap: 1rem; }
+/* Port list under the editor, in columns */
+.nbf-editor-list .list-group {
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); max-height: 40vh; overflow-y: auto;
+}
+.nbf-editor-list .list-group-item {
+  display: flex; flex-direction: column; min-width: 0; cursor: pointer; padding: .3rem .75rem; line-height: 1.25;
+}
+.nbf-port-name, .nbf-port-type { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nbf-port-type { font-size: .75rem; }
+.nbf-editor-list .list-group-item[hidden] { display: none; }
+.nbf-editor-list .list-group-item.nbf-chosen { background: rgba(245, 159, 0, .25); font-weight: 600; }
+.nbf-editor-list .list-group-item.nbf-placed { color: var(--tblr-secondary, #566070); }
+.nbf-editor-main { min-width: 0; }
+.nbf-canvas {
+  position: relative; width: 100%; background: #24282e center / 100% 100% no-repeat;
+  user-select: none; touch-action: none; cursor: crosshair; border-radius: 2px;
+}
+.nbf-area {
+  position: absolute; box-sizing: border-box; background: rgba(76, 154, 240, .35);
+  border: 1.5px solid #6fb0f7; cursor: move;
+}
+/* Ports show their connector outline; the box itself only shows when hovered or selected. */
+.nbf-area:not(.nbf-bay) { background: none; border: 1px solid transparent; }
+.nbf-area:not(.nbf-bay):hover { border-color: rgba(111, 176, 247, .9); }
+.nbf-area > svg { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.nbf-area.nbf-bay { background: transparent; border-style: dashed; border-color: #9cc5f5; }
+/* Selected ports stand out in amber, so a whole selected type is obvious. */
+.nbf-area.nbf-selected, .nbf-area.nbf-selected:not(.nbf-bay) { background: rgba(245, 159, 0, .45); border: 2px solid #ffd27a; }
+.nbf-handle {
+  position: absolute; right: -5px; bottom: -5px; width: 9px; height: 9px;
+  background: #fff; border: 1px solid var(--tblr-primary, #1c64b8); cursor: nwse-resize; z-index: 5;
+}
+
+/* Frame around a multi-port selection; its right and bottom edges stretch the gaps. */
+/* Zoom box: keeps the unzoomed size; panned by script (scrollLeft/scrollTop). */
+.nbf-canvas-scroll { overflow: hidden; }
+.nbf-canvas-scroll.nbf-pan-ready, .nbf-canvas-scroll.nbf-pan-ready * { cursor: grab !important; }
+.nbf-frame {
+  position: absolute; box-sizing: content-box; margin: -4px; padding: 3px;
+  border: 1px dashed #fff; pointer-events: none;
+}
+.nbf-frame.nbf-frame-block { border: 2px solid var(--tblr-warning, #f59f00); }
+.nbf-edge { position: absolute; pointer-events: auto; background: #fff; border: 1px solid var(--tblr-primary, #1c64b8); }
+.nbf-edge-e { right: -7px; top: 50%; width: 12px; height: 30px; margin-top: -15px; cursor: ew-resize; }
+.nbf-edge-s { bottom: -7px; left: 50%; width: 30px; height: 12px; margin-left: -15px; cursor: ns-resize; }
+.nbf-marquee { position: absolute; border: 1px dashed #fff; background: rgba(255, 255, 255, .12); pointer-events: none; }
+
+/* Preview on the device page */
+.nbf-preview a { display: block; }
+.nbf-preview svg.nbf-face { display: block; width: 100%; height: auto; border-radius: 2px; }
+
+/* Port numbers in the editor, beside the area like on the tab */
+.nbf-num { position: absolute; font-size: 10px; font-weight: 600; color: #fff; text-shadow: 0 0 2px #000, 0 0 2px #000; white-space: nowrap; pointer-events: none; }
+.nbf-num-left { right: 100%; top: 50%; transform: translateY(-50%); margin-right: 2px; }
+.nbf-num-right { left: 100%; top: 50%; transform: translateY(-50%); margin-left: 2px; }
+.nbf-num-top { bottom: 100%; left: 50%; transform: translateX(-50%); }
+.nbf-num-bottom { top: 100%; left: 50%; transform: translateX(-50%); }
+
+/* Ports picked for one cable (Ctrl-click or Select multiple) */
+.nbf-port.nbf-picked { filter: drop-shadow(0 0 1.5px #f59f00) drop-shadow(0 0 1.5px #f59f00); }

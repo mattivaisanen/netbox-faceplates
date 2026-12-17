@@ -1,0 +1,111 @@
+{% extends 'generic/_base.html' %}
+{% load i18n %}
+{% load netbox_faceplates %}
+
+{% block title %}{% trans "Faceplate layout" %}: {{ object }}{% endblock %}
+
+{% block content %}
+  <link rel="stylesheet" href="{% faceplate_asset 'faceplate.css' %}">
+  <div class="nbf-editor">
+    <div class="card nbf-editor-main">
+      <div class="card-header flex-wrap gap-2">
+        <h2 class="card-title">{{ object.get_face_display }}</h2>
+        <span class="badge bg-warning text-warning-fg" id="nbf-selection" hidden></span>
+        <div class="card-actions d-flex flex-wrap gap-2 align-items-center">
+          <button type="button" class="btn btn-sm" id="nbf-undo" title="Ctrl+Z"><i class="mdi mdi-undo"></i> {% trans "Undo" %}</button>
+          <button type="button" class="btn btn-sm" id="nbf-auto"><i class="mdi mdi-auto-fix"></i> {% trans "Start from auto layout" %}</button>
+          <button type="button" class="btn btn-sm" id="nbf-remove"><i class="mdi mdi-close"></i> {% trans "Remove" %}</button>
+          <a href="{{ object.get_absolute_url }}" class="btn btn-sm">{% trans "Cancel" %}</a>
+          <button type="button" class="btn btn-sm btn-primary" id="nbf-save"><i class="mdi mdi-content-save"></i> {% trans "Save layout" %}</button>
+        </div>
+      </div>
+      <div class="card-body border-bottom py-2 d-flex flex-wrap gap-3 align-items-end small">
+        {# Block settings: used by Place as block and applied live to the block being shaped. #}
+        <div>
+          <div class="text-muted">{% trans "Mode" %}</div>
+          <div class="btn-group btn-group-sm" role="group" aria-label="{% trans "Edit mode" %}">
+            <input type="radio" class="btn-check" name="nbf-mode" id="nbf-mode-bulk" value="bulk" checked>
+            <label class="btn" for="nbf-mode-bulk" title="{% trans "A click selects every port of that type" %}">{% trans "Bulk" %}</label>
+            <input type="radio" class="btn-check" name="nbf-mode" id="nbf-mode-manual" value="manual">
+            <label class="btn" for="nbf-mode-manual" title="{% trans "A click selects one port" %}">{% trans "Manual" %}</label>
+          </div>
+        </div>
+        <label>{% trans "Select" %}
+          <select class="form-select form-select-sm" id="nbf-type" aria-label="{% trans "Select all ports of a type" %}">
+            <option value="">{% trans "Type…" %}</option>
+          </select>
+        </label>
+        <label>{% trans "Rows" %}
+          <select class="form-select form-select-sm" id="nbf-rows">
+            <option value="1">1</option><option value="2" selected>2</option><option value="3">3</option><option value="4">4</option>
+          </select>
+        </label>
+        <label>{% trans "Order" %}
+          <select class="form-select form-select-sm" id="nbf-order">
+            <option value="vertical">{% trans "1 over 2" %}</option>
+            <option value="bottom">{% trans "2 over 1" %}</option>
+            <option value="horizontal">{% trans "Along the row" %}</option>
+          </select>
+        </label>
+        <label>{% trans "Group size" %}
+          <input type="number" min="0" step="1" class="form-control form-control-sm" id="nbf-group" placeholder="{% trans "none" %}" style="width:5rem">
+        </label>
+        <label>{% trans "Group gap" %} %
+          <input type="number" min="0" step="0.1" class="form-control form-control-sm" id="nbf-gap" style="width:5rem">
+        </label>
+        <label>{% trans "Port gap ↔" %} %
+          <input type="number" min="0" step="0.05" class="form-control form-control-sm" id="nbf-gap-x" style="width:5rem">
+        </label>
+        <label>{% trans "Port gap ↕" %} %
+          <input type="number" min="0" step="0.1" class="form-control form-control-sm" id="nbf-gap-y" style="width:5rem">
+        </label>
+        <label>{% trans "Numbers" %}
+          <select class="form-select form-select-sm" id="nbf-label" title="{% trans "Write each selected port's number on this side" %}">
+            <option value="">{% trans "None" %}</option>
+            <option value="left">{% trans "Left" %}</option>
+            <option value="top">{% trans "Above" %}</option>
+            <option value="right">{% trans "Right" %}</option>
+            <option value="bottom">{% trans "Below" %}</option>
+            <option value="outside">{% trans "Top row above, bottom row below" %}</option>
+          </select>
+        </label>
+        <label class="form-check form-switch mb-1" title="{% trans "Draw the lower RJ45 of each stacked pair upside down (latch down)" %}">
+          <input class="form-check-input" type="checkbox" id="nbf-mirror" checked>
+          <span class="form-check-label">{% trans "Mirror lower jacks" %}</span>
+        </label>
+        <button type="button" class="btn btn-sm" id="nbf-place"><i class="mdi mdi-view-grid-plus-outline"></i> {% trans "Place as block" %}</button>
+        <div class="ms-auto text-end">
+          <div class="text-muted">{% trans "Zoom" %} <span id="nbf-zoom-level">100%</span></div>
+          <button type="button" class="btn btn-sm" id="nbf-zoom-reset" title="{% trans "Scroll to zoom; drag with the middle button or Space held to pan" %}">
+            <i class="mdi mdi-magnify-close"></i> {% trans "Fit" %}
+          </button>
+        </div>
+      </div>
+      <div class="card-body">
+        <div class="nbf-canvas-scroll"><div class="nbf-canvas" id="nbf-canvas"></div></div>
+        <div class="small text-muted mt-2" id="nbf-help"></div>
+        <div class="d-flex flex-wrap gap-3 align-items-end mt-3 small">
+          <div><div class="text-muted">{% trans "Selected" %}</div><strong id="nbf-sel-name"></strong></div>
+          <label>X % <input type="number" step="0.1" class="form-control form-control-sm" id="nbf-x" style="width:6rem"></label>
+          <label>Y % <input type="number" step="0.1" class="form-control form-control-sm" id="nbf-y" style="width:6rem"></label>
+          <label>{% trans "Width" %} % <input type="number" step="0.1" class="form-control form-control-sm" id="nbf-w" style="width:6rem"></label>
+          <label>{% trans "Height" %} % <input type="number" step="0.1" class="form-control form-control-sm" id="nbf-h" style="width:6rem"></label>
+        </div>
+      </div>
+    </div>
+    <div class="card nbf-editor-list">
+      <div class="card-header gap-2">
+        <h2 class="card-title">{% trans "Ports" %}</h2>
+        <span class="small text-muted" id="nbf-count"></span>
+        <div class="card-actions d-flex gap-2 align-items-center">
+          <span class="small text-muted d-none d-md-inline">{% trans "Shift-click selects a range, Ctrl-click adds one port." %}</span>
+          <input type="search" class="form-control form-control-sm" id="nbf-filter" placeholder="{% trans "Filter" %}" aria-label="{% trans "Filter ports" %}" style="width:12rem">
+        </div>
+      </div>
+      <div class="list-group list-group-flush" id="nbf-ports"></div>
+    </div>
+  </div>
+  {{ editor_data|json_script:"nbf-editor-data" }}
+  {% faceplate_strings as nbf_strings %}{{ nbf_strings|json_script:"nbf-strings" }}
+  <script src="{% faceplate_asset 'editor.js' %}"></script>
+{% endblock %}

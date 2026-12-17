@@ -1,0 +1,58 @@
+{% extends 'generic/object.html' %}
+{% load helpers %}
+{% load i18n %}
+{% load netbox_faceplates %}
+
+{% block extra_controls %}
+  {% if object.mode == 'manual' and perms.netbox_faceplates.change_faceplatelayout %}
+    <a href="{% url 'plugins:netbox_faceplates:faceplatelayout_editor' pk=object.pk %}" class="btn btn-primary">
+      <i class="mdi mdi-vector-square-edit"></i> {% trans "Open editor" %}
+    </a>
+  {% endif %}
+{% endblock %}
+
+{% block content %}
+  <link rel="stylesheet" href="{% faceplate_asset 'faceplate.css' %}">
+  <div class="row">
+    <div class="col col-12 col-xl-5">
+      <div class="card">
+        <h2 class="card-header">{% trans "Layout" %}</h2>
+        <table class="table table-hover attr-table">
+          <tr><th scope="row">{% trans "Device type" %}</th><td>{{ object.device_type|linkify|placeholder }}</td></tr>
+          <tr><th scope="row">{% trans "Device" %}</th><td>{{ object.device|linkify|placeholder }}</td></tr>
+          <tr><th scope="row">{% trans "Face" %}</th><td>{{ object.get_face_display }}</td></tr>
+          <tr><th scope="row">{% trans "Mode" %}</th><td>{{ object.get_mode_display }}</td></tr>
+          {% if object.mode == 'manual' %}
+            <tr><th scope="row">{% trans "Picture" %}</th><td>{% if object.image %}<a href="{{ object.image.url }}">{{ object.image.name }}</a>{% else %}{% trans "Device type picture" %}{% endif %}</td></tr>
+            <tr><th scope="row">{% trans "Placed ports" %}</th><td>{{ placed_count }}</td></tr>
+          {% else %}
+            <tr><th scope="row">{% trans "Rows" %}</th><td>{{ object.rows|placeholder }}</td></tr>
+            <tr><th scope="row">{% trans "Flow" %}</th><td>{{ object.get_flow_display }}</td></tr>
+            <tr><th scope="row">{% trans "Group size" %}</th><td>{{ object.group_size|placeholder }}</td></tr>
+            <tr><th scope="row">{% trans "Mirror lower jacks" %}</th><td>{% checkmark object.mirror_rows %}</td></tr>
+            <tr><th scope="row">{% trans "Ports per adapter" %}</th><td>{{ object.adapter_ports|placeholder }}</td></tr>
+            <tr><th scope="row">{% trans "Expected ports" %}</th><td>{{ object.expected_ports|placeholder }}</td></tr>
+            <tr><th scope="row">{% trans "Numbering starts" %}</th><td>{{ object.get_numbering_start_display }}</td></tr>
+          {% endif %}
+          <tr><th scope="row">{% trans "Port kinds" %}</th><td>{{ object.port_kinds|join:", "|placeholder }}</td></tr>
+          <tr><th scope="row">{% trans "Description" %}</th><td>{{ object.description|placeholder }}</td></tr>
+        </table>
+      </div>
+      {% include 'inc/panels/tags.html' %}
+      {% include 'inc/panels/custom_fields.html' %}
+    </div>
+    <div class="col col-12 col-xl-7">
+      <div class="card">
+        <h2 class="card-header">{% trans "Preview" %}</h2>
+        <div class="card-body">
+          <div class="nbf-stage">{{ svg }}</div>
+          {% if unplaced %}
+            <div class="small text-muted mt-2">{% trans "Not placed" %}:
+              {% for item in unplaced %}<span class="badge text-bg-secondary me-1">{{ item.name }}</span>{% endfor %}
+            </div>
+          {% endif %}
+        </div>
+      </div>
+    </div>
+  </div>
+{% endblock %}

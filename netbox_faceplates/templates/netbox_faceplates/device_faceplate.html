@@ -1,0 +1,14 @@
+{% extends 'dcim/device/base.html' %}
+{% load i18n %}
+
+{% block content %}
+  <div class="row">
+    <div class="col col-12">
+      {% if faces %}
+        {% include 'netbox_faceplates/inc/faceplate_card.html' %}
+      {% else %}
+        <div class="alert alert-info">{% trans "This device has no faceplate. Add a layout to it or its device type, or list its role in the auto_device_roles setting." %}</div>
+      {% endif %}
+    </div>
+  </div>
+{% endblock %}
