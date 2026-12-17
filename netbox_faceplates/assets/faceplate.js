@@ -1,5 +1,6 @@
 /*
- * Faceplate tab: the Front/Rear switch, the hover card of each port, and
+ * Faceplate tab: the Front/Rear switch, the hover card of each port (with
+ * "Connect cable" on free ports), picking several ports for one cable, and
  * scroll-wheel zoom with drag to pan.
  *
  * The page holds one SVG per face; each port is a <g class="nbf-port" data-port="i">.
@@ -11,6 +12,20 @@
 
   var cards = JSON.parse(document.getElementById('nbf-cards').textContent);
   var strings = JSON.parse(document.getElementById('nbf-strings').textContent);
+  var cableNode = document.getElementById('nbf-cable');
+  var cable = cableNode ? JSON.parse(cableNode.textContent) : null;  // null: no cable permission, or a type preview
+
+  // NetBox's cable form with these ports (same model) as the A side.
+  function connectUrl(model, pks) {
+    var query = 'a_terminations_type=' + encodeURIComponent(model) +
+      pks.map(function (pk) { return '&a_terminations=' + pk; }).join('') +
+      '&b_terminations_type=' + encodeURIComponent(model) +
+      '&return_url=' + encodeURIComponent(cable.return_url);
+    return cable.add_url + '?' + query;
+  }
+  function connectable(card) {
+    return cable && card && card.pk && card.status === 'free' && card.kind_key !== 'modulebay';
+  }
 
   function t(text, values) {
     var out = strings[text] || text;
@@ -60,8 +75,13 @@
     var close = el('button', { type: 'button', class: 'btn-close ms-auto', 'aria-label': t('Close') });
     close.addEventListener('click', hideAll);
     var buttons = el('div', { class: 'd-flex gap-2' }, [
-      card.trace_url ? el('a', { class: 'btn btn-sm btn-primary', href: card.trace_url }, [
+      // No trace for an interface with no cable: there is nothing to follow. Front and rear
+      // ports keep it, as their path continues through the other side of the panel.
+      card.trace_url && !(card.kind_key === 'interface' && card.status === 'free') ? el('a', { class: 'btn btn-sm btn-primary', href: card.trace_url }, [
         el('i', { class: 'mdi mdi-transit-connection-variant' }), document.createTextNode(' ' + t('Trace'))
+      ]) : null,
+      connectable(card) ? el('a', { class: 'btn btn-sm btn-success', href: connectUrl(card.model, [card.pk]) }, [
+        el('i', { class: 'mdi mdi-ethernet-cable' }), document.createTextNode(' ' + t('Connect cable'))
       ]) : null,
       card.url ? el('a', { class: 'btn btn-sm', href: card.url, text: t('Open') }) : null
     ]);
@@ -109,9 +129,53 @@
     if (pin) pinned = port;
   }
 
+  // Picking several free ports (Ctrl-click, or "Select multiple") to connect them as one cable's A side,
+  // e.g. both fibres of a duplex pair. Picks must be of one kind (all front ports, all interfaces...).
+  var picks = [];  // {port, card}
+  var pickMode = false;
+  var pickButton = document.getElementById('nbf-pick-mode');
+  var connectButton = document.getElementById('nbf-connect-picked');
+  function cardOf(port) {
+    var face = Number(port.closest('.nbf-face-wrap').getAttribute('data-face'));
+    return cards[face][Number(port.getAttribute('data-port'))];
+  }
+  function updatePicks() {
+    document.querySelectorAll('.nbf-port.nbf-picked').forEach(function (p) { p.classList.remove('nbf-picked'); });
+    picks.forEach(function (pick) { pick.port.classList.add('nbf-picked'); });
+    if (!connectButton) return;
+    connectButton.classList.toggle('d-none', !picks.length);
+    if (picks.length) {
+      connectButton.querySelector('span').textContent = t('Connect {count} ports', { count: picks.length });
+      connectButton.href = connectUrl(picks[0].card.model, picks.map(function (p) { return p.card.pk; }));
+    }
+  }
+  function togglePick(port) {
+    var card = cardOf(port);
+    if (!connectable(card)) return;
+    var at = picks.findIndex(function (p) { return p.port === port; });
+    if (at >= 0) picks.splice(at, 1);
+    else {
+      if (picks.length && picks[0].card.model !== card.model) picks = [];  // one kind per cable end
+      picks.push({ port: port, card: card });
+    }
+    updatePicks();
+  }
+  if (pickButton) {
+    pickButton.addEventListener('click', function () {
+      pickMode = !pickMode;
+      pickButton.classList.toggle('active', pickMode);
+      pickButton.setAttribute('aria-pressed', pickMode ? 'true' : 'false');
+      if (!pickMode) { picks = []; updatePicks(); }
+    });
+  }
+
   document.querySelectorAll('.nbf-port').forEach(function (port) {
     port.addEventListener('mouseenter', function (e) { if (!pinned) show(port, false, e); });
-    port.addEventListener('click', function (e) { e.stopPropagation(); show(port, true, e); });
+    port.addEventListener('click', function (e) {
+      e.stopPropagation();
+      if (cable && (pickMode || e.ctrlKey || e.metaKey)) { togglePick(port); return; }
+      show(port, true, e);
+    });
     port.addEventListener('keydown', function (e) {
       if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); show(port, true); }
     });

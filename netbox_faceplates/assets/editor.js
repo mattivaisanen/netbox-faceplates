@@ -55,7 +55,7 @@
   var ports = data.ports;                       // every port on this face, in list order
   var order = ports.map(key);                   // keys in list order
   var areas = {};                               // key -> {x, y, w, h}
-  data.placements.forEach(function (p) { areas[key(p)] = { x: p.x, y: p.y, w: p.w, h: p.h }; });
+  data.placements.forEach(function (p) { areas[key(p)] = { x: p.x, y: p.y, w: p.w, h: p.h, label: p.label || '' }; });
   var selection = [];                           // selected keys, in list order
   var anchor = null;                            // first port of a shift-click range
   var block = null;                             // the block being shaped (see placeBlock)
@@ -180,7 +180,7 @@
       areas[k] = {
         x: b.x + c.col * b.pitchX + gapsBefore(b, c.col) * b.groupGap,
         y: b.y + c.row * b.pitchY,
-        w: b.w, h: b.h
+        w: b.w, h: b.h, label: areas[k] ? areas[k].label || '' : ''
       };
     });
   }
@@ -336,6 +336,14 @@
       if (p.kind !== 'modulebay' && data.icons && data.icons[p.shape]) {
         node.innerHTML = flipped[k] ? data.icon_rj45_down : data.icons[p.shape];
       }
+      if (a.label) {
+        // The port's number on its chosen side, as on the Faceplate tab.
+        var numbers = nameOf(k).match(/\d+/g);
+        var label = document.createElement('span');
+        label.className = 'nbf-num nbf-num-' + a.label;
+        label.textContent = numbers ? numbers[numbers.length - 1] : nameOf(k);
+        node.appendChild(label);
+      }
       node.dataset.key = k;
       // One resize handle, on the first selected port; it resizes every selected port.
       if (k === placedSelection()[0]) {
@@ -378,6 +386,10 @@
 
   function drawFields() {
     var placed = placedSelection(), b = bounds(placed), active = blockActive();
+    var sides = {};
+    placed.forEach(function (k) { sides[areas[k].label || ''] = true; });
+    if (document.activeElement !== $('nbf-label')) $('nbf-label').value = Object.keys(sides).length === 1 ? Object.keys(sides)[0] : '';
+    $('nbf-label').disabled = !placed.length;
     var first = placed.length ? areas[placed[0]] : null;
     $('nbf-sel-name').textContent = !selection.length ? t('Nothing selected') :
       (selection.length === 1 ? nameOf(selection[0]) : t('{count} ports', { count: selection.length }));
@@ -723,6 +735,26 @@
   });
 
   $('nbf-filter').addEventListener('input', drawList);
+  // Port numbers: set the side for every selected port (a whole block at once in Bulk mode).
+  $('nbf-label').addEventListener('change', function (e) {
+    var keys = placedSelection();
+    if (!keys.length) return;
+    snapshot();
+    var side = e.target.value;
+    if (side === 'outside') {
+      // Top row above, bottom row below, like the printed numbers on most switches.
+      var ys = keys.map(function (k) { return areas[k].y; });
+      var top = Math.min.apply(null, ys), bottom = Math.max.apply(null, ys);
+      keys.forEach(function (k) {
+        var y = areas[k].y;
+        areas[k].label = Math.abs(y - top) < 0.001 ? 'top' : (Math.abs(y - bottom) < 0.001 ? 'bottom' : '');
+      });
+      e.target.value = '';
+    } else {
+      keys.forEach(function (k) { areas[k].label = side; });
+    }
+    changed();
+  });
   $('nbf-mirror').checked = data.mirror_rows !== false;
   $('nbf-mirror').addEventListener('change', changed);
   document.querySelectorAll('[name="nbf-mode"]').forEach(function (radio) {
@@ -798,7 +830,8 @@
       var a = areas[key(p)];
       var r4 = function (v) { return Math.round(v * 10000) / 10000; };
       var x = clamp(r4(a.x), 0, 1), y = clamp(r4(a.y), 0, 1);
-      return { kind: p.kind, name: p.name, x: x, y: y, width: Math.min(r4(a.w), 1 - x), height: Math.min(r4(a.h), 1 - y) };
+      return { kind: p.kind, name: p.name, x: x, y: y, width: Math.min(r4(a.w), 1 - x), height: Math.min(r4(a.h), 1 - y),
+        label_side: a.label || '' };
     });
     fetch(data.save_url, {
       method: 'PUT',

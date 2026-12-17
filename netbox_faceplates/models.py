@@ -20,7 +20,7 @@ from django.utils.translation import gettext_lazy as _
 
 from netbox.models import NetBoxModel
 
-from .choices import FaceChoices, FlowChoices, ModeChoices, NumberingChoices, PortKindChoices
+from .choices import FaceChoices, FlowChoices, LabelSideChoices, ModeChoices, NumberingChoices, PortKindChoices
 
 
 def layout_image_path(instance, filename):
@@ -74,6 +74,10 @@ class FaceplateLayout(NetBoxModel):
         base_field=models.CharField(max_length=20, choices=PortKindChoices), blank=True, default=list,
         verbose_name=_('port kinds'),
         help_text=_('What this face shows. Empty: the plugin defaults for the face.'),
+    )
+    label_side = models.CharField(
+        verbose_name=_('port numbers'), max_length=10, choices=LabelSideChoices, blank=True,
+        help_text=_('Auto layouts: write each port\'s number on this side of it. Empty: no numbers.'),
     )
     mirror_rows = models.BooleanField(
         verbose_name=_('mirror lower jacks'), default=True,
@@ -137,6 +141,8 @@ class PortPlacement(models.Model):
     y = models.FloatField(validators=[MinValueValidator(0), MaxValueValidator(1)])
     width = models.FloatField(validators=[MinValueValidator(0), MaxValueValidator(1)])
     height = models.FloatField(validators=[MinValueValidator(0), MaxValueValidator(1)])
+    # The port's number written next to it, on this side; empty for none.
+    label_side = models.CharField(max_length=10, choices=LabelSideChoices, blank=True)
 
     class Meta:
         ordering = ('layout', 'kind', 'name')

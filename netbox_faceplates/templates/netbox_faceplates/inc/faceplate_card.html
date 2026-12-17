@@ -17,10 +17,19 @@
         {% endfor %}
       </div>
     {% endfor %}
+    {% if cable %}
+      {# Pick several free ports (Ctrl-click, or this toggle) and connect them as one cable's A side. #}
+      <div class="d-flex gap-2 align-items-center ms-auto">
+        <button type="button" class="btn btn-sm btn-ghost-secondary" id="nbf-pick-mode" aria-pressed="false" title="{% trans "Or Ctrl-click ports" %}">
+          <i class="mdi mdi-checkbox-multiple-outline"></i> {% trans "Select multiple" %}
+        </button>
+        <a class="btn btn-sm btn-primary d-none" id="nbf-connect-picked" href="#"><i class="mdi mdi-ethernet-cable"></i> <span></span></a>
+      </div>
+    {% endif %}
     {% for f in faces %}
       {# Layout actions are rarely needed here, so they sit in a small menu. #}
       {% if f.editor_url or f.own_layout and f.can_change or f.layout and not f.own_layout or f.add_url %}
-        <div class="dropdown ms-auto nbf-face-actions{% if not forloop.first %} d-none{% endif %}" data-face="{{ forloop.counter0 }}">
+        <div class="dropdown{% if not cable %} ms-auto{% endif %} nbf-face-actions{% if not forloop.first %} d-none{% endif %}" data-face="{{ forloop.counter0 }}">
           <button type="button" class="btn btn-sm btn-ghost-secondary" data-bs-toggle="dropdown" aria-expanded="false" aria-label="{% trans "Layout" %}" title="{{ f.face.source }}">
             <i class="mdi mdi-dots-vertical"></i>
           </button>
@@ -67,5 +76,6 @@
   </div>
 </div>
 {{ cards|json_script:"nbf-cards" }}
+{{ cable|json_script:"nbf-cable" }}
 {% faceplate_strings as nbf_strings %}{{ nbf_strings|json_script:"nbf-strings" }}
 <script src="{% faceplate_asset 'faceplate.js' %}"></script>

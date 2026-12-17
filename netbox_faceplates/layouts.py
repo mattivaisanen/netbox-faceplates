@@ -91,6 +91,9 @@ def build_face(face, device=None, device_type=None, layout=None, user=None, deta
         for index, position in positions.items():
             items[index].rows.insert(0, {'label': _('Position'), 'text': str(position), 'url': ''})
         result.placed = [(item, rect) for item, rect in zip(items, rects) if rect is not None]
+        if layout is not None and layout.label_side:
+            for item, _rect in result.placed:
+                item.label = layout.label_side
     # Bays first, so the ports of their modules are drawn on top of them.
     result.placed.sort(key=lambda pair: pair[0].kind != PortKindChoices.MODULEBAY)
     return result
@@ -112,6 +115,7 @@ def _place_manual(result, items, layout):
         spot = spots.get((item.kind, item.layout_name))
         if spot is None:
             return None
+        item.label = spot.label_side
         return autolayout.Rect(spot.x * FACE_WIDTH, spot.y * result.height,
                                spot.width * FACE_WIDTH, spot.height * result.height)
 

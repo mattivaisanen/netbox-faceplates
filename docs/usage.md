@@ -62,6 +62,9 @@ so the ports use the whole panel. Settings:
   names don't give every port its own position, ports keep their order and
   the blanks follow the last one. The hover card shows each port's position.
 - **Numbering starts**: *bottom* puts port 1 at the bottom of each column.
+- **Port numbers**: write each port's number on one side of it. Off by
+  default. In the editor, **Numbers** sets it for the selected ports, and
+  *Top row above, bottom row below* labels a two-row block in one go.
 - **Mirror lower jacks** (all layouts, on by default): RJ45 jacks stacked
   in a column alternate, latch up then latch down, as on most switches.
 - **Port kinds**: what this side shows. Empty: the plugin's defaults
@@ -137,3 +140,12 @@ Devices show their live faceplate instead of the device type picture when
 they have a layout, or when their type has no picture for that side.
 Elevations show port state but no hover cards; clicking still opens the
 device. NetBox's **Images and Labels** menu works as before.
+
+## Connecting cables from the faceplate
+
+On a device's Faceplate tab, the hover card of a free port has **Connect
+cable**, which opens NetBox's cable form with that port filled in. To
+connect several ports as one cable end (e.g. both fibres of a duplex pair),
+Ctrl-click them or switch on **Select multiple**, then **Connect N ports**.
+Interfaces without a cable have no Trace button; front and rear ports keep
+it, as their path continues through the panel.

@@ -21,8 +21,8 @@ class FaceplateLayoutSerializer(NetBoxModelSerializer):
         model = FaceplateLayout
         fields = (
             'id', 'url', 'display_url', 'display', 'device_type', 'device', 'face', 'mode', 'image', 'rows', 'flow',
-            'group_size', 'adapter_ports', 'expected_ports', 'numbering_start', 'port_kinds', 'mirror_rows',
-            'description', 'tags', 'custom_fields', 'created', 'last_updated',
+            'group_size', 'adapter_ports', 'expected_ports', 'numbering_start', 'port_kinds', 'label_side',
+            'mirror_rows', 'description', 'tags', 'custom_fields', 'created', 'last_updated',
         )
         brief_fields = ('id', 'url', 'display', 'device_type', 'device', 'face', 'mode')
 
@@ -33,7 +33,7 @@ class PortPlacementSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = PortPlacement
-        fields = ('kind', 'name', 'x', 'y', 'width', 'height')
+        fields = ('kind', 'name', 'x', 'y', 'width', 'height', 'label_side')
 
     def validate(self, data):
         if data['x'] + data['width'] > 1.0001 or data['y'] + data['height'] > 1.0001:

@@ -15,11 +15,13 @@ Over a picture (manual layouts) ports are drawn as outlines of their
 connector instead, so the picture's own ports show through: an empty
 outline when free, filled with the plug colour when cabled.
 
-No text, numbers or group frames are drawn on the faceplate itself; the
-hover card and the port lists carry the names.
+No text or group frames are drawn by default; the hover card carries the
+names. Port numbers can be switched on per layout (auto) or per port
+(manual), written on one side of each port.
 """
 import base64
 import mimetypes
+import re
 
 import svgwrite
 
@@ -38,6 +40,7 @@ BAY_WITH_MODULE = '#3a3f47'
 BAY_EMPTY = '#1f2227'
 OUTLINE_FREE = '#f1f3f5'  # outline of a free port over a picture
 OUTLINE_HALO = '#000'
+LABEL_TEXT = '#e9ecef'  # port numbers (optional)
 BLANK_COVER = '#353a42'  # blanking cover where the hardware has room for a port NetBox doesn't list
 
 
@@ -239,6 +242,8 @@ def render(face, interactive=False, embed_picture=False):
             element = _bay(dwg, item, rect)
         else:
             element = _connector(dwg, item, rect, outline=bool(href), notch_up=index not in flipped)
+        if item.label and item.kind != PortKindChoices.MODULEBAY:
+            dwg.add(_label(dwg, item, rect, on_picture=bool(href)))
         if interactive:
             group = dwg.g(class_='nbf-port', tabindex='0', role='button', **{'data-port': index})
             group['aria-label'] = item.name
@@ -246,6 +251,28 @@ def render(face, interactive=False, embed_picture=False):
             element = group
         dwg.add(element)
     return dwg.tostring()
+
+
+def _label(dwg, item, rect, on_picture):
+    """The port's number, written on one side of it (optional, set per layout or per port)."""
+    numbers = re.findall(r'\d+', item.name)
+    text = numbers[-1] if numbers else item.name
+    size = max(6.0, min(14.0, min(rect.w, rect.h) * 0.7))
+    gap = 2
+    cx, cy = rect.x + rect.w / 2, rect.y + rect.h / 2
+    x, y, anchor = {
+        'left': (rect.x - gap, cy + size * 0.35, 'end'),
+        'right': (rect.x + rect.w + gap, cy + size * 0.35, 'start'),
+        'top': (cx, rect.y - gap, 'middle'),
+        'bottom': (cx, rect.y + rect.h + gap + size * 0.8, 'middle'),
+    }.get(item.label, (cx, rect.y - gap, 'middle'))
+    label = dwg.text(text, insert=(round(x, 2), round(y, 2)), text_anchor=anchor, font_size=round(size, 1),
+                     font_family='system-ui, sans-serif', font_weight='600', fill=LABEL_TEXT)
+    label['pointer-events'] = 'none'
+    if on_picture:
+        # A dark edge keeps the number readable on any picture.
+        label.update({'stroke': OUTLINE_HALO, 'stroke-width': 1.2, 'paint-order': 'stroke', 'stroke-opacity': 0.8})
+    return label
 
 
 def _blank(dwg, rect):

@@ -100,6 +100,9 @@ class DeviceFaceplateView(generic.ObjectView):
             'cards': [f['cards'] for f in faces],
             # The type's layouts can be copied into a device override.
             'can_override': request.user.has_perm(ADD_PERM),
+            # "Connect cable" opens NetBox's own cable form for free ports.
+            'cable': {'add_url': reverse('dcim:cable_add'), 'return_url': request.path}
+            if request.user.has_perm('dcim.add_cable') else None,
         }
 
 
@@ -135,7 +138,7 @@ class DeviceOverrideView(ConditionalLoginRequiredMixin, View):
             layout = FaceplateLayout(device=device, face=face)
             if source is not None:
                 copied = ('mode', 'rows', 'flow', 'group_size', 'adapter_ports', 'expected_ports', 'numbering_start',
-                          'editor_blocks', 'mirror_rows',
+                          'editor_blocks', 'mirror_rows', 'label_side',
                           'port_kinds', 'description')
                 for name in copied:
                     setattr(layout, name, getattr(source, name))
@@ -150,7 +153,7 @@ class DeviceOverrideView(ConditionalLoginRequiredMixin, View):
             if source is not None:
                 PortPlacement.objects.bulk_create(
                     PortPlacement(layout=layout, kind=p.kind, name=p.name, x=p.x, y=p.y, width=p.width,
-                                  height=p.height)
+                                  height=p.height, label_side=p.label_side)
                     for p in source.placements.all()
                 )
         messages.success(request, _('This device now has its own {face} layout.').format(face=face))
@@ -258,7 +261,8 @@ class FaceplateLayoutEditorView(generic.ObjectView):
                 for item, rect in zip(items, auto)
             ],
             'placements': [
-                {'kind': p.kind, 'name': p.name, 'x': p.x, 'y': p.y, 'w': p.width, 'h': p.height}
+                {'kind': p.kind, 'name': p.name, 'x': p.x, 'y': p.y, 'w': p.width, 'h': p.height,
+                 'label': p.label_side}
                 for p in instance.placements.all()
             ],
             'blocks': instance.editor_blocks or [],

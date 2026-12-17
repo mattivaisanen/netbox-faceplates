@@ -44,6 +44,21 @@ class NumberingChoices(ChoiceSet):
     )
 
 
+class LabelSideChoices(ChoiceSet):
+    """Where a port's number is written, next to the port."""
+    LEFT = 'left'
+    TOP = 'top'
+    RIGHT = 'right'
+    BOTTOM = 'bottom'
+
+    CHOICES = (
+        (LEFT, _('Left')),
+        (TOP, _('Above')),
+        (RIGHT, _('Right')),
+        (BOTTOM, _('Below')),
+    )
+
+
 class PortKindChoices(ChoiceSet):
     """The physical things a faceplate can show, named like NetBox's models."""
     INTERFACE = 'interface'

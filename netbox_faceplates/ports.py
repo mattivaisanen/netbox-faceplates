@@ -72,6 +72,11 @@ class PortInfo:
     # Name used to match a device type's manual layout, when it differs from the
     # port's own name (a virtual chassis member's "Gi2/0/1" matches "Gi1/0/1").
     key: str = ''
+    # The NetBox object, for "Connect cable" (details=True only): pk and "dcim.<model>".
+    pk: int = None
+    model: str = ''
+    # Side its number is written on ('left', 'top', 'right', 'bottom'), or '' for none.
+    label: str = ''
 
     @property
     def layout_name(self):
@@ -97,6 +102,8 @@ class PortInfo:
             'url': self.url,
             'trace_url': self.trace_url,
             'rows': self.rows,
+            'pk': self.pk,
+            'model': self.model,
         }
 
 
@@ -246,6 +253,7 @@ def device_ports(device, kinds, user=None, details=True):
                 bay=_top_bay_name(port.module),
             )
             if details:
+                info.pk, info.model = port.pk, f'dcim.{model._meta.model_name}'
                 info.url = port.get_absolute_url()
                 info.trace_url = reverse(f'dcim:{model._meta.model_name}_trace', args=[port.pk])
                 info.rows = _card_rows(kind, port, user)

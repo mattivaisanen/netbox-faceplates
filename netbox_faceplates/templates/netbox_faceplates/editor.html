@@ -59,6 +59,16 @@
         <label>{% trans "Port gap ↕" %} %
           <input type="number" min="0" step="0.1" class="form-control form-control-sm" id="nbf-gap-y" style="width:5rem">
         </label>
+        <label>{% trans "Numbers" %}
+          <select class="form-select form-select-sm" id="nbf-label" title="{% trans "Write each selected port's number on this side" %}">
+            <option value="">{% trans "None" %}</option>
+            <option value="left">{% trans "Left" %}</option>
+            <option value="top">{% trans "Above" %}</option>
+            <option value="right">{% trans "Right" %}</option>
+            <option value="bottom">{% trans "Below" %}</option>
+            <option value="outside">{% trans "Top row above, bottom row below" %}</option>
+          </select>
+        </label>
         <label class="form-check form-switch mb-1" title="{% trans "Draw the lower RJ45 of each stacked pair upside down (latch down)" %}">
           <input class="form-check-input" type="checkbox" id="nbf-mirror" checked>
           <span class="form-check-label">{% trans "Mirror lower jacks" %}</span>

@@ -93,3 +93,13 @@
 
 /* Preview on the device page */
 .nbf-preview svg.nbf-face { display: block; width: 100%; height: auto; border-radius: 2px; }
+
+/* Port numbers in the editor, beside the area like on the tab */
+.nbf-num { position: absolute; font-size: 10px; font-weight: 600; color: #fff; text-shadow: 0 0 2px #000, 0 0 2px #000; white-space: nowrap; pointer-events: none; }
+.nbf-num-left { right: 100%; top: 50%; transform: translateY(-50%); margin-right: 2px; }
+.nbf-num-right { left: 100%; top: 50%; transform: translateY(-50%); margin-left: 2px; }
+.nbf-num-top { bottom: 100%; left: 50%; transform: translateX(-50%); }
+.nbf-num-bottom { top: 100%; left: 50%; transform: translateX(-50%); }
+
+/* Ports picked for one cable (Ctrl-click or Select multiple) */
+.nbf-port.nbf-picked { filter: drop-shadow(0 0 1.5px #f59f00) drop-shadow(0 0 1.5px #f59f00); }
