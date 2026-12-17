@@ -61,4 +61,3 @@
 
 /* Preview on the device page */
 .nbf-preview svg.nbf-face { display: block; width: 100%; height: auto; border-radius: 2px; }
-.nbf-preview-face + .nbf-preview-face { margin-top: .4rem; }

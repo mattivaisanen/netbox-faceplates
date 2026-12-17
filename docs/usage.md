@@ -22,6 +22,11 @@ device type's, or the default auto layout.
 Device types have a Faceplate tab too. It previews the layout from the
 type's port templates, with every port free.
 
+## Device page preview
+
+The device's own page shows a small picture of its front faceplate under
+**Management**, when it has one. Clicking it opens the Faceplate tab.
+
 ## Which layout is used
 
 1. The device's own layout for that side, if it has one.
@@ -37,7 +42,10 @@ device, so it can be changed for that device alone.
 Ports are split into blocks by kind and connector type and kept in name
 order (`Port 2` before `Port 10`). Settings:
 
-- **Rows**: rows per block. Empty: as few as fit across the faceplate.
+- **Rows**: rows of ports per block. Empty: as few as fit across the faceplate.
+  LC ports are drawn as duplex adapters: upright with the pair stacked when
+  there is room, lying down with the pair side by side on dense panels, in
+  blocks of six adapters.
 - **Flow**: *vertical* puts port 2 under port 1; *horizontal* fills a row first.
 - **Group size**: a gap after every N ports, like the blocks of 12 on many
   switches.

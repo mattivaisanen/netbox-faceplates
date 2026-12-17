@@ -33,7 +33,7 @@ class NetBoxFaceplatesConfig(PluginConfig):
         # gets an auto faceplate only when its type has no picture for that
         # face. False: only devices with a saved layout get a faceplate.
         'elevation_auto_without_image': True,
-        # A small faceplate preview on the device page, under Management,
+        # A small front faceplate preview on the device page, under Management,
         # for devices that have a faceplate (same rule as in elevations).
         'device_page_preview': True,
         # Largest picture accepted for a manual layout, in megabytes.

@@ -14,6 +14,10 @@ UNIT_HEIGHT = 92
 # The rack ears on both sides; ports are never placed over them.
 EAR_WIDTH = 44
 
+# Size of one LC port in an adapter lying down (render.py picks this look for
+# LC areas taller than wide).
+SIDE_LC = (17, 19)
+
 # Status colours, shared by every shape (see render.py).
 PLUG_CONNECTED = '#5ee07a'
 PLUG_CONNECTED_EDGE = '#1d6b35'
@@ -25,7 +29,7 @@ DISABLED_STRIKE = '#ff4d4d'
 # Fibre adapter body colours by polish: APC green, UPC blue, anything else grey.
 APC = '#1f9d55'
 UPC = '#2557b8'
-OTHER = '#5b616b'
+OTHER = '#7d8590'
 
 
 @dataclass(frozen=True)
@@ -44,6 +48,8 @@ SHAPES = {
     'qsfp': Shape('qsfp', 40, 22),
     # One half of a duplex LC adapter: two stacked ports read as one adapter.
     'lc': Shape('lc', 22, 19, gap_x=14, gap_y=0),
+    # The same port in an adapter lying down, its pair beside it (dense panels).
+    'lc-side': Shape('lc-side', 17, 19, gap_x=0, gap_y=8),
     'sc': Shape('sc', 24, 26, 6, 6),
     'mpo': Shape('mpo', 60, 24, 12, 10),
     'inlet': Shape('inlet', 56, 44, 16, 8),

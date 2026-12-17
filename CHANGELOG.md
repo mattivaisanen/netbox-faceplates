@@ -3,12 +3,13 @@
 ## Unreleased
 
 New:
-- Faceplate preview on the device page, under Management, for devices that have a faceplate.
+- Front faceplate preview on the device page, under Management, for devices that have a faceplate.
 - Hover card of patch panel, console and power ports shows both ends of the cable path.
 
 Fixed:
 - Faceplate tab takes less room: one slim row with the side switch, a legend of only what this side shows (with counts), and layout actions in a small menu.
 - Hover card opens under the mouse pointer.
+- Dense LC panels are drawn as duplex adapters lying down, two rows in 1U, in blocks of six, instead of a grid of single ports.
 
 ## 0.1.0
 

@@ -21,7 +21,7 @@ How it places ports:
 import math
 from dataclasses import dataclass
 
-from .connectors import EAR_WIDTH, FACE_WIDTH, SHAPES, UNIT_HEIGHT
+from .connectors import EAR_WIDTH, FACE_WIDTH, SHAPES, SIDE_LC, UNIT_HEIGHT
 
 GROUP_GAP = 14  # extra space between groups inside a block
 BLOCK_GAP = 30  # space between blocks
@@ -55,38 +55,102 @@ def face_height(u_height):
     return UNIT_HEIGHT * max(float(u_height or 0), 1)
 
 
-def _block_size(shape, n, rows, settings):
-    """(width, height, columns per group) of a block of n ports in this many rows."""
-    cols = math.ceil(n / rows)
-    pitch_x = shape.width + shape.gap_x
+@dataclass(frozen=True)
+class Unit:
+    """
+    What a block is made of: one port, or a duplex adapter holding two.
+    `stacked` puts the adapter's two ports one above the other, otherwise
+    they sit side by side.
+    """
+    width: float
+    height: float
+    gap_x: float
+    gap_y: float
+    ports: int = 1
+    stacked: bool = True
+
+
+def _units(shape):
+    """The ways a shape can be arranged, most natural first."""
+    if shape.key == 'lc':
+        # Duplex adapters: upright with the pair stacked (sparse panels), or
+        # lying down with the pair side by side (dense panels, two rows in 1U).
+        return [
+            Unit(shape.width, shape.height * 2, shape.gap_x, 8, ports=2, stacked=True),
+            Unit(SIDE_LC[0] * 2, SIDE_LC[1], 6, 8, ports=2, stacked=False),
+        ]
+    return [Unit(shape.width, shape.height, shape.gap_x, shape.gap_y)]
+
+
+def _per_group(unit, count, rows, settings):
+    """Unit columns between group gaps, or None for no gaps."""
     group = settings.group_size
-    if group and group < n:
-        per_group = max(1, round(group / rows)) if settings.flow == 'vertical' else group
-        gaps = (cols - 1) // per_group
-    else:
-        per_group, gaps = cols, 0
-    width = cols * pitch_x - shape.gap_x + gaps * GROUP_GAP
-    height = rows * (shape.height + shape.gap_y) - shape.gap_y
-    return width, height, per_group
+    if group and group < count * unit.ports:
+        if settings.flow == 'vertical':
+            return max(1, round(group / (rows * unit.ports)))
+        return max(1, group // unit.ports)
+    if not group and unit.ports == 2 and math.ceil(count / rows) > 12:
+        return 6  # dense adapter rows read best in blocks of six, like cassettes
+    return None
 
 
-def _place_block(shape, n, rows, settings):
+def _block_size(unit, n, rows, settings):
+    """(width, height) of a block of n ports in this many unit rows."""
+    count = math.ceil(n / unit.ports)
+    cols = math.ceil(count / rows)
+    per_group = _per_group(unit, count, rows, settings)
+    gaps = (cols - 1) // per_group if per_group else 0
+    width = cols * (unit.width + unit.gap_x) - unit.gap_x + gaps * GROUP_GAP
+    height = rows * (unit.height + unit.gap_y) - unit.gap_y
+    return width, height
+
+
+def _place_block(unit, n, rows, settings):
     """Rects (relative to the block's top left) for n ports, and the block size."""
-    width, height, per_group = _block_size(shape, n, rows, settings)
-    cols = math.ceil(n / rows)
+    width, height = _block_size(unit, n, rows, settings)
+    count = math.ceil(n / unit.ports)
+    cols = math.ceil(count / rows)
+    per_group = _per_group(unit, count, rows, settings)
+    bottom = settings.numbering_start == 'bottom'
     rects = []
     for i in range(n):
+        u, k = divmod(i, unit.ports)  # unit number, port within the unit
         if settings.flow == 'vertical':
-            col, row = divmod(i, rows)
+            col, row = divmod(u, rows)
         else:
-            row, col = divmod(i, cols)
-        if settings.numbering_start == 'bottom':
+            row, col = divmod(u, cols)
+        if bottom:
             row = rows - 1 - row
-        gaps = col // per_group if per_group else 0
-        x = col * (shape.width + shape.gap_x) + gaps * GROUP_GAP
-        y = row * (shape.height + shape.gap_y)
-        rects.append(Rect(x, y, shape.width, shape.height))
+        x = col * (unit.width + unit.gap_x) + (col // per_group if per_group else 0) * GROUP_GAP
+        y = row * (unit.height + unit.gap_y)
+        if unit.ports == 1:
+            rects.append(Rect(x, y, unit.width, unit.height))
+        elif unit.stacked:
+            half = unit.height / 2
+            k = 1 - k if bottom else k
+            rects.append(Rect(x, y + k * half, unit.width, half))
+        else:
+            half = unit.width / 2
+            rects.append(Rect(x + k * half, y, half, unit.height))
     return rects, width, height
+
+
+def _options(shape, n, settings, max_height):
+    """(unit, rows) arrangements for a block, in the order they are tried."""
+    options = []
+    for unit in _units(shape):
+        max_rows = max(1, int((max_height + unit.gap_y) // (unit.height + unit.gap_y)))
+        count = math.ceil(n / unit.ports)
+        for rows in range(1, min(max_rows, count) + 1):
+            options.append((unit, rows))
+    if settings.rows:
+        # The setting counts rows of ports: an upright duplex adapter is two of them.
+        def port_rows(option):
+            unit, rows = option
+            return rows * 2 if unit.ports == 2 and unit.stacked else rows
+
+        options = [o for o in options if port_rows(o) == settings.rows] or options
+    return options
 
 
 def _blocks(items):
@@ -106,28 +170,28 @@ def _layout_blocks(items, settings, max_width, max_height):
     if not blocks:
         return {}, 0, 0
 
-    def rows_for(shape, step):
-        max_rows = max(1, int((max_height + shape.gap_y) // (shape.height + shape.gap_y)))
-        if settings.rows:
-            return min(settings.rows, max_rows)
-        base = 2 if shape.key == 'lc' and max_rows >= 2 else 1  # LC adapters are duplex
-        return min(max_rows, base * step)
+    options = [_options(SHAPES[shape_key], len(indexes), settings, max_height) for (_, _, shape_key), indexes in blocks]
 
-    # Add rows to every block until they fit across, or no more rows fit.
-    for step in range(1, 13):
-        sizes = []
-        for (kind, _type, shape_key), indexes in blocks:
-            shape = SHAPES[shape_key]
-            rows = rows_for(shape, step)
-            width, height, _ = _block_size(shape, len(indexes), rows, settings)
-            sizes.append((rows, width, height))
-        total = sum(width for _, width, _ in sizes) + BLOCK_GAP * (len(blocks) - 1)
-        if total <= max_width or settings.rows:
-            break
+    def sizes_at(step):
+        chosen = []
+        for (_key, indexes), opts in zip(blocks, options):
+            unit, rows = opts[min(step, len(opts) - 1)]
+            chosen.append((unit, rows) + _block_size(unit, len(indexes), rows, settings))
+        return chosen
 
-    rects, x, tallest = {}, 0, max(height for _, _, height in sizes)
-    for ((kind, _type, shape_key), indexes), (rows, width, height) in zip(blocks, sizes):
-        placed, width, height = _place_block(SHAPES[shape_key], len(indexes), rows, settings)
+    def scale_of(chosen):
+        total = sum(c[2] for c in chosen) + BLOCK_GAP * (len(chosen) - 1)
+        return min(1.0, max_width / total, max_height / max(c[3] for c in chosen))
+
+    # Try each block's arrangements in order until everything fits across;
+    # if nothing fits, take the one that needs the least shrinking.
+    steps = max(len(o) for o in options)
+    tried = [sizes_at(step) for step in range(steps)]
+    sizes = next((c for c in tried if scale_of(c) >= 1.0), None) or max(tried, key=scale_of)
+
+    rects, x, tallest = {}, 0, max(c[3] for c in sizes)
+    for (_key, indexes), (unit, rows, _w, _h) in zip(blocks, sizes):
+        placed, width, height = _place_block(unit, len(indexes), rows, settings)
         top = (tallest - height) / 2  # centre each block vertically
         for index, rect in zip(indexes, placed):
             rects[index] = rect.moved(x, top)

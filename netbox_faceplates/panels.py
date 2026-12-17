@@ -1,5 +1,5 @@
 """
-A small faceplate preview on the device's own page, right under its
+A small preview of the front faceplate on the device's own page, right under its
 Management panel, for devices that have a faceplate.
 
 NetBox 4.7 builds the device page from a layout of panels (DeviceView.layout).
@@ -30,9 +30,10 @@ class FaceplatePreviewPanel(Panel):
         device = ctx['object']
         faces = []
         try:
-            for face in layouts.faces_with_faceplate(device):
-                drawing = layouts.build_face(face, device=device, details=False)
-                faces.append({'face': face, 'svg': mark_safe(render.render(drawing))})
+            # The front only: the preview is a quick look, the tab has both sides.
+            if 'front' in layouts.faces_with_faceplate(device):
+                drawing = layouts.build_face('front', device=device, details=False)
+                faces.append(mark_safe(render.render(drawing)))
         except Exception:  # a preview must never break the device page
             logger.exception('Faceplate preview failed for device %s', device.pk)
         ctx['faces'] = faces
