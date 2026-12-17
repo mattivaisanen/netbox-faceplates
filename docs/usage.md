@@ -57,7 +57,8 @@ so the ports use the whole panel. Settings:
   still shows its full size. Each port's position is read from its name:
   numbers shared by every port are ignored (`1/0` in `GigabitEthernet1/0/3`),
   one changing number is the position (`3`), and two are adapter and fibre
-  (`2-1`, `Port 2 Fiber 1`). Missing positions become blanks in place. If the
+  (`2-1`, `Port 2 Fiber 1`; with **Ports per adapter** set this works even
+  when only fibre 1 of each adapter is listed). Missing positions become blanks in place. If the
   names don't give every port its own position, ports keep their order and
   the blanks follow the last one. The hover card shows each port's position.
 - **Numbering starts**: *bottom* puts port 1 at the bottom of each column.

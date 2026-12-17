@@ -227,7 +227,9 @@ def _slots(names, expected, adapter_ports):
 
     - one number varies: it is the position ("LC 37", "Gi1/0/3", "1/12");
     - two vary: adapter and fibre within it ("1-2", "Port 3 Fiber 2"), so
-      position = (adapter - 1) * ports per adapter + fibre;
+      position = (adapter - 1) * ports per adapter + fibre. With ports per
+      adapter set, a fixed number after the adapter number is the fibre too,
+      so a panel listing only fibre 1 of each adapter still lands right;
     - anything else, or two ports on one position: None.
 
     Numbering may start at 0 or 1.
@@ -239,7 +241,16 @@ def _slots(names, expected, adapter_ports):
 
     def from_one(column):
         values = [n[column] for n in numbers]
+        if len(set(values)) == 1:
+            return [values[0] if values[0] else 1] * len(values)  # a fixed fibre number (0 or 1 based)
         return [v + 1 for v in values] if min(values) == 0 else values
+
+    if len(varying) == 1 and adapter_ports and adapter_ports > 1:
+        # Only one fibre of each adapter listed ("Port 3 Fiber 1" for every adapter):
+        # a fixed number after the adapter number is still the fibre.
+        after = [i for i in range(varying[0] + 1, len(numbers[0])) if numbers[0][i] <= adapter_ports]
+        if after:
+            varying.append(after[-1])
 
     if len(varying) == 1:
         slots = from_one(varying[0])
