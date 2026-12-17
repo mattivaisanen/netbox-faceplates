@@ -68,6 +68,7 @@ class Settings:
     spread: bool = True
     label_side: str = ''  # port numbers beside ports: room is kept for them on that side
     label_size: float = 11  # font size of the numbers
+    label_room: float = 1.0  # share of the room for numbers kept (less when the panel is full, see _auto_layout)
 
 
 def number_sides(side, ports):
@@ -120,8 +121,8 @@ def _unit(shape, settings, count=1):
     highest = max(count, settings.expected_ports or 0)
     highest = math.ceil(highest / ports)  # adapters are numbered, not their ports
     size = settings.label_size or 11
-    across = math.ceil(size * LABEL_DIGIT * len(str(highest))) + LABEL_GAP + 2
-    down = math.ceil(size) + LABEL_GAP
+    across = (math.ceil(size * LABEL_DIGIT * len(str(highest))) + LABEL_GAP + 2) * settings.label_room
+    down = (math.ceil(size) + LABEL_GAP) * settings.label_room
     room = tuple(across if s in sides and s in ('left', 'right') else down if s in sides else 0
                  for s in ('left', 'top', 'right', 'bottom'))
     # Numbers sit in the gaps between ports, so they never run into the next one.
@@ -350,7 +351,7 @@ def auto_layout(items, settings=None, u_height=1, blanks=None, positions=None, b
     if positions is not None and len(ordered) > len(items):
         positions.update({index: pos + 1 for pos, index in enumerate(origin[:settings.expected_ports])
                           if index is not None})
-    rects = _auto_layout(ordered, settings, u_height)
+    rects = _numbered_layout(ordered, settings, u_height)
     result = [None] * len(items)
     for position, (rect, index) in enumerate(zip(rects, origin), start=1):
         if index is not None:
@@ -360,6 +361,28 @@ def auto_layout(items, settings=None, u_height=1, blanks=None, positions=None, b
             if blank_positions is not None:
                 blank_positions.append(position)
     return result
+
+
+def _port_width(items, rects):
+    """How wide the widest port is drawn, for comparing layouts."""
+    return max((r.w for item, r in zip(items, rects) if r is not None and item.kind != 'modulebay'), default=0)
+
+
+def _numbered_layout(items, settings, u_height):
+    """
+    _auto_layout with room for port numbers, but never at the cost of port
+    size: when the room would make the layout shrink to fit, less room is
+    kept (the numbers then use the gaps that are there anyway).
+    """
+    if not settings.label_side:
+        return _auto_layout(items, settings, u_height)
+    plain = _auto_layout(items, replace(settings, label_side=''), u_height)
+    target = _port_width(items, plain) * 0.999
+    for room in (1.0, 0.75, 0.5, 0.25):
+        rects = _auto_layout(items, replace(settings, label_room=room), u_height)
+        if _port_width(items, rects) >= target:
+            return rects
+    return _auto_layout(items, replace(settings, label_room=0), u_height)
 
 
 def _auto_layout(items, settings, u_height):
