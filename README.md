@@ -18,7 +18,8 @@ look at the rack shows which ports are taken.
   ports by itself, one block per connector type, in port-name order. A
   fibre panel with SC/APC and SC/UPC ports gets two blocks, green and blue
   adapters. A few settings per device type tune it: number of rows, port 1
-  above or beside port 2, gaps after every N ports, and whether numbering
+  above or beside port 2, gaps after every N ports, ports stacked into
+  duplex or larger adapters, and whether numbering
   starts at the top or bottom.
 - **By hand**, for devices where the real layout matters: an editor shows
   the device type's front or rear picture (or one you upload) and you draw

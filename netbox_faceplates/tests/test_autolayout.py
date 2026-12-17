@@ -14,9 +14,9 @@ class AutoLayoutTest(SimpleTestCase):
     def test_patch_panel_gets_one_block_per_connector_type(self):
         items = ports('frontport', 'lc-apc', [f'A{i}' for i in range(1, 11)])
         items += ports('frontport', 'lc-upc', [f'B{i}' for i in range(1, 7)])
-        rects = auto_layout(items)
+        rects = auto_layout(items, Settings(adapter_ports=2))
         self.assertTrue(all(rects))
-        # LC adapters are duplex: port 1 above port 2, same column.
+        # Duplex adapters: port 1 above port 2, port 3 below them, in the same column.
         self.assertEqual(rects[0].x, rects[1].x)
         self.assertLess(rects[0].y, rects[1].y)
         # The UPC block starts to the right of the whole APC block, after a gap.

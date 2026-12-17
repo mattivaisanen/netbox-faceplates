@@ -53,8 +53,6 @@ def _plug(status):
 def _connector(dwg, item, rect, face_height):
     """One port as a nested SVG in its rectangle, drawn at its shape's own size and stretched to fit."""
     shape = SHAPES[item.shape]
-    if shape.key == 'lc' and rect.w <= rect.h:
-        shape = SHAPES['lc-side']  # an adapter lying down: pair side by side
     w, h = shape.width, shape.height
     box = dwg.svg(insert=(round(rect.x, 2), round(rect.y, 2)), size=(round(rect.w, 2), round(rect.h, 2)),
                   viewBox=f'0 0 {w} {h}', preserveAspectRatio='none')
@@ -88,14 +86,6 @@ def _connector(dwg, item, rect, face_height):
             opening.update({'stroke': edge, 'stroke-width': 1})
         box.add(opening)
         box.add(dwg.circle(centre, radius, fill=edge or '#0b0c0e'))
-    elif key == 'lc-side':
-        # Half of a duplex adapter lying down; its pair is the next area to the side.
-        box.add(dwg.rect((0, 0), (w, h), rx=1, fill=body))
-        opening = dwg.rect((2, 3), (13, 13), rx=1.5, fill=plug or EMPTY_FERRULE)
-        if plug:
-            opening.update({'stroke': edge, 'stroke-width': 1})
-        box.add(opening)
-        box.add(dwg.circle((8.5, 9.5), 2.8, fill=edge or '#0b0c0e'))
     elif key == 'mpo':
         box.add(dwg.rect((0, 0), (w, h), rx=2, fill=body))
         box.add(dwg.rect((26, 2), (8, 4), fill=_darker(body)))  # key

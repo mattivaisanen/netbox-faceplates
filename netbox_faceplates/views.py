@@ -134,7 +134,9 @@ class DeviceOverrideView(ConditionalLoginRequiredMixin, View):
         with transaction.atomic():
             layout = FaceplateLayout(device=device, face=face)
             if source is not None:
-                for name in ('mode', 'rows', 'flow', 'group_size', 'numbering_start', 'port_kinds', 'description'):
+                copied = ('mode', 'rows', 'flow', 'group_size', 'adapter_ports', 'numbering_start', 'port_kinds',
+                          'description')
+                for name in copied:
                     setattr(layout, name, getattr(source, name))
                 if source.image:
                     # A copy of the file, so deleting one layout never removes the other's picture.

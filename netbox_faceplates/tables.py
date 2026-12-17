@@ -19,8 +19,8 @@ class FaceplateLayoutTable(NetBoxTable):
     class Meta(NetBoxTable.Meta):
         model = FaceplateLayout
         fields = (
-            'pk', 'id', 'device_type', 'device', 'face', 'mode', 'rows', 'flow', 'group_size', 'numbering_start',
-            'placements', 'description', 'tags', 'created', 'last_updated',
+            'pk', 'id', 'device_type', 'device', 'face', 'mode', 'rows', 'flow', 'group_size', 'adapter_ports',
+            'numbering_start', 'placements', 'description', 'tags', 'created', 'last_updated',
         )
         default_columns = ('pk', 'device_type', 'device', 'face', 'mode', 'placements', 'description')
 

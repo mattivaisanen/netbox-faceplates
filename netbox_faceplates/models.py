@@ -54,6 +54,12 @@ class FaceplateLayout(NetBoxModel):
         verbose_name=_('group size'), blank=True, null=True, validators=[MinValueValidator(1), MaxValueValidator(96)],
         help_text=_('A gap after every this many ports, e.g. 8 on a 48-port switch. Empty: no gaps.'),
     )
+    adapter_ports = models.PositiveSmallIntegerField(
+        verbose_name=_('ports per adapter'), blank=True, null=True,
+        validators=[MinValueValidator(1), MaxValueValidator(12)],
+        help_text=_('Stack this many consecutive ports as one adapter, e.g. 2 for duplex LC (1 above 2). '
+                    'Empty: single ports.'),
+    )
     numbering_start = models.CharField(
         verbose_name=_('numbering starts'), max_length=10, choices=NumberingChoices, default=NumberingChoices.TOP,
         help_text=_('Where port 1 sits in each column.'),

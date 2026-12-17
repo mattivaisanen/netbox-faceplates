@@ -54,6 +54,7 @@ def settings_of(layout):
         return autolayout.Settings()
     return autolayout.Settings(
         rows=layout.rows, flow=layout.flow, group_size=layout.group_size, numbering_start=layout.numbering_start,
+        adapter_ports=layout.adapter_ports or 1,
     )
 
 

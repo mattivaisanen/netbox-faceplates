@@ -11,17 +11,21 @@ How it places ports:
    ("vertical": 1 above 2) or rows ("horizontal"); "bottom" numbering puts
    port 1 at the bottom of each column. A group size adds a gap after every
    N ports, like the blocks of 8 or 12 on many switches.
-3. With no row count set, each block takes as few rows as let everything
-   fit across the faceplate. LC adapters always come in stacked pairs.
-4. Module bays become plates; an installed module's ports are laid out the
+3. "Ports per adapter" stacks every N consecutive ports one above the other
+   as one adapter (2 for duplex LC: 1 above 2, 3 above 4). Adapters then
+   fill columns the same way: adapter 2 under adapter 1, then the next column.
+   Nothing is paired unless this is set.
+4. With no row count set, each block takes as few rows as let everything
+   fit across the faceplate, shrinking a little rather than using one long row.
+5. Module bays become plates; an installed module's ports are laid out the
    same way inside their bay.
-5. Blocks are packed left to right, centred, and scaled down if they would
+6. Blocks are packed left to right, centred, and scaled down if they would
    still not fit between the rack ears.
 """
 import math
 from dataclasses import dataclass
 
-from .connectors import EAR_WIDTH, FACE_WIDTH, SHAPES, SIDE_LC, UNIT_HEIGHT
+from .connectors import EAR_WIDTH, FACE_WIDTH, SHAPES, UNIT_HEIGHT
 
 GROUP_GAP = 14  # extra space between groups inside a block
 BLOCK_GAP = 30  # space between blocks
@@ -48,6 +52,7 @@ class Settings:
     flow: str = 'vertical'
     group_size: int = None
     numbering_start: str = 'top'
+    adapter_ports: int = 1
 
 
 def face_height(u_height):
@@ -57,29 +62,23 @@ def face_height(u_height):
 
 @dataclass(frozen=True)
 class Unit:
-    """
-    What a block is made of: one port, or a duplex adapter holding two.
-    `stacked` puts the adapter's two ports one above the other, otherwise
-    they sit side by side.
-    """
+    """What a block is made of: one port, or an adapter of `ports` ports stacked top to bottom."""
     width: float
     height: float
     gap_x: float
     gap_y: float
     ports: int = 1
-    stacked: bool = True
 
 
-def _units(shape):
-    """The ways a shape can be arranged, most natural first."""
-    if shape.key == 'lc':
-        # Duplex adapters: upright with the pair stacked (sparse panels), or
-        # lying down with the pair side by side (dense panels, two rows in 1U).
-        return [
-            Unit(shape.width, shape.height * 2, shape.gap_x, 8, ports=2, stacked=True),
-            Unit(SIDE_LC[0] * 2, SIDE_LC[1], 6, 8, ports=2, stacked=False),
-        ]
-    return [Unit(shape.width, shape.height, shape.gap_x, shape.gap_y)]
+ADAPTER_GAP_Y = 8  # space between adapters stacked in one column
+
+
+def _unit(shape, settings):
+    """The unit for a shape: a single port, or an adapter when "ports per adapter" is set."""
+    ports = max(1, settings.adapter_ports or 1)
+    if ports == 1:
+        return Unit(shape.width, shape.height, shape.gap_x, shape.gap_y)
+    return Unit(shape.width, shape.height * ports, shape.gap_x, max(shape.gap_y, ADAPTER_GAP_Y), ports=ports)
 
 
 def _per_group(unit, count, rows, settings):
@@ -89,8 +88,6 @@ def _per_group(unit, count, rows, settings):
         if settings.flow == 'vertical':
             return max(1, round(group / (rows * unit.ports)))
         return max(1, group // unit.ports)
-    if not group and unit.ports == 2 and math.ceil(count / rows) > 12:
-        return 6  # dense adapter rows read best in blocks of six, like cassettes
     return None
 
 
@@ -123,33 +120,24 @@ def _place_block(unit, n, rows, settings):
             row = rows - 1 - row
         x = col * (unit.width + unit.gap_x) + (col // per_group if per_group else 0) * GROUP_GAP
         y = row * (unit.height + unit.gap_y)
-        if unit.ports == 1:
-            rects.append(Rect(x, y, unit.width, unit.height))
-        elif unit.stacked:
-            half = unit.height / 2
-            k = 1 - k if bottom else k
-            rects.append(Rect(x, y + k * half, unit.width, half))
-        else:
-            half = unit.width / 2
-            rects.append(Rect(x + k * half, y, half, unit.height))
+        # Ports inside an adapter run top to bottom (bottom to top with "bottom" numbering).
+        part = unit.height / unit.ports
+        k = unit.ports - 1 - k if bottom else k
+        rects.append(Rect(x, y + k * part, unit.width, part))
     return rects, width, height
 
 
 def _options(shape, n, settings, max_height):
     """(unit, rows) arrangements for a block, in the order they are tried."""
-    options = []
-    for unit in _units(shape):
-        max_rows = max(1, int((max_height + unit.gap_y) // (unit.height + unit.gap_y)))
-        count = math.ceil(n / unit.ports)
-        for rows in range(1, min(max_rows, count) + 1):
-            options.append((unit, rows))
+    unit = _unit(shape, settings)
+    count = math.ceil(n / unit.ports)
+    max_rows = max(1, int((max_height + unit.gap_y) // (unit.height + unit.gap_y)))
+    if unit.ports > 1:
+        max_rows += 1  # one more row of adapters is often better than one very long row, even shrunk
+    options = [(unit, rows) for rows in range(1, min(max_rows, count) + 1)]
     if settings.rows:
-        # The setting counts rows of ports: an upright duplex adapter is two of them.
-        def port_rows(option):
-            unit, rows = option
-            return rows * 2 if unit.ports == 2 and unit.stacked else rows
-
-        options = [o for o in options if port_rows(o) == settings.rows] or options
+        # The setting counts rows of ports: an adapter of two ports is two of them.
+        options = [o for o in options if o[1] * unit.ports == settings.rows] or options
     return options
 
 

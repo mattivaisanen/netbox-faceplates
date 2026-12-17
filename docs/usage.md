@@ -43,12 +43,13 @@ Ports are split into blocks by kind and connector type and kept in name
 order (`Port 2` before `Port 10`). Settings:
 
 - **Rows**: rows of ports per block. Empty: as few as fit across the faceplate.
-  LC ports are drawn as duplex adapters: upright with the pair stacked when
-  there is room, lying down with the pair side by side on dense panels, in
-  blocks of six adapters.
 - **Flow**: *vertical* puts port 2 under port 1; *horizontal* fills a row first.
 - **Group size**: a gap after every N ports, like the blocks of 12 on many
   switches.
+- **Ports per adapter**: stacks this many consecutive ports as one adapter,
+  top to bottom. With 2 on a duplex fibre panel, ports 1 and 2 form the first
+  adapter, ports 3 and 4 the one below it, and the next column starts to the
+  right. Empty: every port is drawn on its own.
 - **Numbering starts**: *bottom* puts port 1 at the bottom of each column.
 - **Port kinds**: what this side shows. Empty: the plugin's defaults
   (interfaces, front ports, console ports and module bays on the front;
