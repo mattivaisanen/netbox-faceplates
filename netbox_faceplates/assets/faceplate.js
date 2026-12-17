@@ -124,71 +124,67 @@
     if (!e.target.closest('.nbf-hovercard')) hideAll();
   });
 
-  // Zoom: the scroll wheel zooms around the pointer by narrowing the SVG's
-  // viewBox (stays sharp), dragging pans while zoomed, and the reset button
-  // or a double click goes back to the whole faceplate.
+  // Zoom: the faceplate sits in a box the size of the unzoomed faceplate. The
+  // scroll wheel scales it around the pointer (the page doesn't scroll while
+  // the pointer is over it), dragging pans while zoomed, and the reset button
+  // or a double click shows all of it again.
   var justPanned = false;
   var MAX_ZOOM = 8;
   document.querySelectorAll('.nbf-stage').forEach(function (stage) {
     var svg = stage.querySelector('svg.nbf-face');
     if (!svg) return;
-    var full = svg.viewBox.baseVal, W = full.width, H = full.height;
-    var view = { x: 0, y: 0, w: W, h: H };
+    var box = el('div', { class: 'nbf-zoombox' });
+    svg.parentNode.insertBefore(box, svg);
+    box.appendChild(svg);
     var reset = el('button', { type: 'button', class: 'btn btn-sm nbf-zoom-reset d-none', title: t('Reset zoom') },
       [el('i', { class: 'mdi mdi-magnify-close' })]);
-    stage.appendChild(reset);
+    box.appendChild(reset);
+    var zoom = { s: 1, x: 0, y: 0 };  // scale and offset in pixels
 
     function apply() {
-      view.w = Math.min(W, Math.max(W / MAX_ZOOM, view.w));
-      view.h = view.w * H / W;
-      view.x = Math.min(W - view.w, Math.max(0, view.x));
-      view.y = Math.min(H - view.h, Math.max(0, view.y));
-      svg.setAttribute('viewBox', [view.x, view.y, view.w, view.h].join(' '));
-      var zoomed = view.w < W - 0.5;
-      stage.classList.toggle('nbf-zoomed', zoomed);
-      reset.classList.toggle('d-none', !zoomed);
-    }
-    function toFace(e) {
-      var r = svg.getBoundingClientRect();
-      return { x: view.x + (e.clientX - r.left) / r.width * view.w, y: view.y + (e.clientY - r.top) / r.height * view.h,
-        fx: (e.clientX - r.left) / r.width, fy: (e.clientY - r.top) / r.height };
+      var w = box.clientWidth, h = box.clientHeight;
+      zoom.s = Math.min(MAX_ZOOM, Math.max(1, zoom.s));
+      // Keep the faceplate covering the box: no empty space at the edges.
+      zoom.x = Math.min(0, Math.max(w - w * zoom.s, zoom.x));
+      zoom.y = Math.min(0, Math.max(h - h * zoom.s, zoom.y));
+      svg.style.transform = zoom.s === 1 ? '' : 'translate(' + zoom.x + 'px,' + zoom.y + 'px) scale(' + zoom.s + ')';
+      stage.classList.toggle('nbf-zoomed', zoom.s > 1);
+      reset.classList.toggle('d-none', zoom.s === 1);
     }
 
-    svg.addEventListener('wheel', function (e) {
+    box.addEventListener('wheel', function (e) {
       e.preventDefault();
       if (!pinned) hideAll();
-      var p = toFace(e), factor = e.deltaY < 0 ? 1 / 1.25 : 1.25;
-      view.w *= factor;
-      view.h = view.w * H / W;
-      view.w = Math.min(W, Math.max(W / MAX_ZOOM, view.w));
-      view.h = view.w * H / W;
-      // Keep the point under the pointer where it is.
-      view.x = p.x - p.fx * view.w;
-      view.y = p.y - p.fy * view.h;
+      var r = box.getBoundingClientRect(), mx = e.clientX - r.left, my = e.clientY - r.top;
+      var next = Math.min(MAX_ZOOM, Math.max(1, zoom.s * (e.deltaY < 0 ? 1.25 : 1 / 1.25)));
+      // The point under the pointer stays under the pointer.
+      zoom.x = mx - (mx - zoom.x) * next / zoom.s;
+      zoom.y = my - (my - zoom.y) * next / zoom.s;
+      zoom.s = next;
       apply();
     }, { passive: false });
 
     var pan = null;
-    svg.addEventListener('pointerdown', function (e) {
-      if (view.w >= W - 0.5 || e.button !== 0) return;
-      pan = { x: e.clientX, y: e.clientY, view: Object.assign({}, view), moved: false, id: e.pointerId };
+    box.addEventListener('pointerdown', function (e) {
+      if (zoom.s === 1 || e.button !== 0 || e.target.closest('.nbf-zoom-reset')) return;
+      pan = { x: e.clientX, y: e.clientY, ox: zoom.x, oy: zoom.y, moved: false, id: e.pointerId };
     });
-    svg.addEventListener('pointermove', function (e) {
+    box.addEventListener('pointermove', function (e) {
       if (!pan) return;
-      var r = svg.getBoundingClientRect(), dx = e.clientX - pan.x, dy = e.clientY - pan.y;
+      var dx = e.clientX - pan.x, dy = e.clientY - pan.y;
       if (!pan.moved && Math.abs(dx) + Math.abs(dy) < 4) return;
-      if (!pan.moved) { pan.moved = true; svg.setPointerCapture(pan.id); hideAll(); }
-      view.x = pan.view.x - dx / r.width * view.w;
-      view.y = pan.view.y - dy / r.height * view.h;
+      if (!pan.moved) { pan.moved = true; box.setPointerCapture(pan.id); hideAll(); }
+      zoom.x = pan.ox + dx;
+      zoom.y = pan.oy + dy;
       apply();
     });
-    svg.addEventListener('pointerup', function () {
+    box.addEventListener('pointerup', function () {
       if (pan && pan.moved) justPanned = true;  // the click that ends a drag must not open a card
       pan = null;
     });
-    function home() { view = { x: 0, y: 0, w: W, h: H }; apply(); }
+    function home() { zoom = { s: 1, x: 0, y: 0 }; apply(); }
     reset.addEventListener('click', function (e) { e.stopPropagation(); home(); });
-    svg.addEventListener('dblclick', home);
+    box.addEventListener('dblclick', home);
+    window.addEventListener('resize', home);
   });
-  document.addEventListener('keydown', function (e) { if (e.key === 'Escape') hideAll(); });
 })();

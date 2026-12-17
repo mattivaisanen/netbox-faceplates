@@ -680,8 +680,11 @@
     var cx = clientX === undefined ? box.left + box.width / 2 : clientX;
     var cy = clientY === undefined ? box.top + box.height / 2 : clientY;
     var fx = (cx - r.left) / r.width, fy = (cy - r.top) / r.height;
+    // The box keeps the unzoomed picture's height, so zooming never grows the page.
+    if (zoom === 1) scroller.style.height = canvas.getBoundingClientRect().height + 'px';
     zoom = Math.min(MAX_ZOOM, Math.max(1, value));
     canvas.style.width = zoom * 100 + '%';
+    if (zoom === 1) scroller.style.height = '';
     var r2 = canvas.getBoundingClientRect();
     scroller.scrollLeft += r2.left + fx * r2.width - cx;
     scroller.scrollTop += r2.top + fy * r2.height - cy;
