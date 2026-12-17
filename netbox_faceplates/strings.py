@@ -22,10 +22,15 @@ TEXTS = (
     # Editor
     gettext_noop('{placed} of {total} placed'),
     gettext_noop('All ports are placed.'),
-    gettext_noop('Click a port in the list, then click or drag on the picture to place it.'),
     gettext_noop('Placing {name}: click or drag on the picture.'),
     gettext_noop('Saving failed: {error}'),
-    gettext_noop('Place the first and the last port of the run first.'),
+    gettext_noop('Select two or more ports first, e.g. with Select type.'),
+    gettext_noop('Drag to spread the columns'),
+    gettext_noop('Drag to spread the rows'),
+    gettext_noop('{count} ports'),
+    gettext_noop('Drag the block so port 1 sits on the picture, then drag the right and bottom edges until the last port lines up.'),
+    gettext_noop('Place as block lays the selected ports out together.'),
+    gettext_noop('Select type picks all ports of one kind; or click a port in the list, then click on the picture.'),
     gettext_noop('Replace all placements with the auto layout?'),
     gettext_noop('Nothing selected'),
 )

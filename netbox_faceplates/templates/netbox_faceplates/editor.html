@@ -12,32 +12,55 @@
         <h2 class="card-title">{% trans "Ports" %}</h2>
         <span class="ms-auto small text-muted" id="nbf-count"></span>
       </div>
-      <div class="p-2"><input type="search" class="form-control form-control-sm" id="nbf-filter" placeholder="{% trans "Filter" %}" aria-label="{% trans "Filter ports" %}"></div>
+      <div class="p-2 d-flex flex-column gap-2">
+        <select class="form-select form-select-sm" id="nbf-type" aria-label="{% trans "Select type" %}">
+          <option value="">{% trans "Select type…" %}</option>
+        </select>
+        <input type="search" class="form-control form-control-sm" id="nbf-filter" placeholder="{% trans "Filter" %}" aria-label="{% trans "Filter ports" %}">
+      </div>
       <div class="list-group list-group-flush" id="nbf-ports"></div>
-      <div class="card-footer small text-muted">{% trans "Shift-click a second port to select a run, then Fill run." %}</div>
+      <div class="card-footer small text-muted">{% trans "Shift-click selects a range, Ctrl-click adds one port." %}</div>
     </div>
     <div class="card nbf-editor-main">
       <div class="card-header flex-wrap gap-2">
         <h2 class="card-title">{{ object.get_face_display }}</h2>
         <div class="card-actions d-flex flex-wrap gap-2 align-items-center">
-          <label class="small d-inline-flex align-items-center gap-1">{% trans "Rows" %}
-            <select class="form-select form-select-sm" id="nbf-rows" style="width:auto">
-              <option value="1">1</option><option value="2" selected>2</option><option value="3">3</option><option value="4">4</option>
-            </select>
-          </label>
-          <select class="form-select form-select-sm" id="nbf-flow" style="width:auto" aria-label="{% trans "Order" %}">
-            <option value="vertical">{% trans "1 over 2" %}</option>
-            <option value="horizontal">{% trans "Along the row" %}</option>
-          </select>
-          <button type="button" class="btn btn-sm" id="nbf-fill"><i class="mdi mdi-dots-horizontal"></i> {% trans "Fill run" %}</button>
+          <button type="button" class="btn btn-sm" id="nbf-undo" title="Ctrl+Z"><i class="mdi mdi-undo"></i> {% trans "Undo" %}</button>
           <button type="button" class="btn btn-sm" id="nbf-auto"><i class="mdi mdi-auto-fix"></i> {% trans "Start from auto layout" %}</button>
           <button type="button" class="btn btn-sm" id="nbf-remove"><i class="mdi mdi-close"></i> {% trans "Remove" %}</button>
           <a href="{{ object.get_absolute_url }}" class="btn btn-sm">{% trans "Cancel" %}</a>
           <button type="button" class="btn btn-sm btn-primary" id="nbf-save"><i class="mdi mdi-content-save"></i> {% trans "Save layout" %}</button>
         </div>
       </div>
+      <div class="card-body border-bottom py-2 d-flex flex-wrap gap-3 align-items-end small">
+        {# Block settings: used by Place as block and applied live to the block being shaped. #}
+        <label>{% trans "Rows" %}
+          <select class="form-select form-select-sm" id="nbf-rows">
+            <option value="1">1</option><option value="2" selected>2</option><option value="3">3</option><option value="4">4</option>
+          </select>
+        </label>
+        <label>{% trans "Order" %}
+          <select class="form-select form-select-sm" id="nbf-order">
+            <option value="vertical">{% trans "1 over 2" %}</option>
+            <option value="bottom">{% trans "2 over 1" %}</option>
+            <option value="horizontal">{% trans "Along the row" %}</option>
+          </select>
+        </label>
+        <label>{% trans "Group size" %}
+          <input type="number" min="0" step="1" class="form-control form-control-sm" id="nbf-group" placeholder="{% trans "none" %}" style="width:5rem">
+        </label>
+        <label>{% trans "Group gap" %} %
+          <input type="number" min="0" step="0.1" class="form-control form-control-sm" id="nbf-gap" style="width:5rem">
+        </label>
+        <button type="button" class="btn btn-sm" id="nbf-place"><i class="mdi mdi-view-grid-plus-outline"></i> {% trans "Place as block" %}</button>
+        <label class="ms-auto">{% trans "Zoom" %}
+          <select class="form-select form-select-sm" id="nbf-zoom">
+            <option value="1">100%</option><option value="1.5">150%</option><option value="2">200%</option><option value="3">300%</option>
+          </select>
+        </label>
+      </div>
       <div class="card-body">
-        <div class="nbf-canvas" id="nbf-canvas"></div>
+        <div class="nbf-canvas-scroll"><div class="nbf-canvas" id="nbf-canvas"></div></div>
         <div class="small text-muted mt-2" id="nbf-help"></div>
         <div class="d-flex flex-wrap gap-3 align-items-end mt-3 small">
           <div><div class="text-muted">{% trans "Selected" %}</div><strong id="nbf-sel-name"></strong></div>

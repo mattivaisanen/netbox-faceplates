@@ -64,17 +64,34 @@ so the ports use the whole panel. Settings:
 Set **Mode** to *Manual*. The picture is the device type's front or rear
 image unless you upload another one (PNG, JPEG, GIF or WebP).
 
-In the editor:
+In the editor, a row of identical ports is placed as one block:
 
-- Pick a port in the list, then click on the picture to drop it there, or
-  drag to draw its area. The next unplaced port is picked for you.
-- Drag an area to move it, drag its corner to resize. Arrow keys nudge
-  (with Shift, further). Delete removes it.
-- **Fill run**: place the first and last port of a row, click the first in
-  the list, shift-click the last, choose rows and order, then **Fill run**.
+1. **Select type…** selects every port of that type (Ctrl-click a port in
+   the list to leave it out, e.g. a management port).
+2. Set **Rows**, **Order** and **Group size** (e.g. 12), then
+   **Place as block**.
+3. Drag the block until port 1 sits on the picture's port 1.
+4. Drag the frame's right edge until the last column lines up, and its
+   bottom edge until the last row does. Only the spacing changes.
+5. Adjust **Group gap** until the groups line up too.
+
+Then place the remaining ports one at a time: pick one in the list and
+click or drag on the picture. Other tools:
+
+- Ports of the same type always share one size. Resizing one (corner
+  handle, or Width/Height) resizes all of them.
+- Drag on empty picture to select areas with a box; Shift or Ctrl adds to
+  the selection. Shift-click in the list selects a range.
+- Drag a selection to move it; arrow keys nudge it (with Shift, further);
+  Delete removes it; Ctrl+Z undoes; Esc clears the selection.
+- **Zoom** enlarges the picture for small ports.
 - **Start from auto layout** fills every port from the auto layout, as a
   starting point.
 - **Save layout** saves all areas at once.
+
+A block keeps its rows, groups and gap only until the editor is closed.
+Afterwards, select its ports again and the frame's edges still stretch the
+spacing evenly.
 
 Positions are stored as fractions of the picture, so a different picture
 size keeps them in place.
