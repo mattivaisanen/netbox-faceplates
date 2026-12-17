@@ -15,8 +15,8 @@ class Migration(migrations.Migration):
     initial = True
 
     dependencies = [
-        ("dcim", "0251_fix_ltree_cascade_triggers"),
-        ("extras", "0145_taggeditem_object_id_bigint"),
+        ("dcim", "0250_cooling_infrastructure"),
+        ("extras", "0144_customfield_status"),
     ]
 
     operations = [
