@@ -124,8 +124,8 @@
     if (!e.target.closest('.nbf-hovercard')) hideAll();
   });
 
-  // Zoom: the faceplate sits in a box the size of the unzoomed faceplate. The
-  // scroll wheel scales it around the pointer (the page doesn't scroll while
+  // Zoom: the faceplate sits in a box that grows with the zoom (up to 60% of
+  // the window's height, like the editor). The scroll wheel scales it around the pointer (the page doesn't scroll while
   // the pointer is over it), dragging pans while zoomed, and the reset button
   // or a double click shows all of it again.
   var justPanned = false;
@@ -142,11 +142,14 @@
     var zoom = { s: 1, x: 0, y: 0 };  // scale and offset in pixels
 
     function apply() {
-      var w = box.clientWidth, h = box.clientHeight;
       zoom.s = Math.min(MAX_ZOOM, Math.max(1, zoom.s));
+      // Like the editor: the box grows with the zoom, up to 60% of the window's height.
+      var vb = svg.viewBox.baseVal, w = box.clientWidth, full = w * vb.height / vb.width;  // unzoomed height
+      var h = zoom.s === 1 ? full : Math.min(full * zoom.s, window.innerHeight * 0.6);
+      box.style.height = zoom.s === 1 ? '' : h + 'px';
       // Keep the faceplate covering the box: no empty space at the edges.
       zoom.x = Math.min(0, Math.max(w - w * zoom.s, zoom.x));
-      zoom.y = Math.min(0, Math.max(h - h * zoom.s, zoom.y));
+      zoom.y = Math.min(0, Math.max(h - full * zoom.s, zoom.y));
       svg.style.transform = zoom.s === 1 ? '' : 'translate(' + zoom.x + 'px,' + zoom.y + 'px) scale(' + zoom.s + ')';
       stage.classList.toggle('nbf-zoomed', zoom.s > 1);
       reset.classList.toggle('d-none', zoom.s === 1);

@@ -104,10 +104,13 @@ click or drag on the picture. Other tools:
   starting point.
 - **Save layout** saves all areas at once.
 
-Ports placed earlier become a block again when selected: rows, spacing,
-groups and gaps are read from where they are.
+Blocks are saved with the layout: re-opening the editor and clicking a port
+of a block brings back its rows, order, groups and gaps. Other placed
+selections show what their spacing is read as, and become a block once a
+field is changed.
 
-On the Faceplate tab, the scroll wheel zooms into the faceplate, dragging
+On the Faceplate tab, as in the editor, the scroll wheel zooms around the
+pointer and the faceplate grows taller (up to 60% of the window); dragging
 pans, and a double click or the reset button shows all of it again.
 
 Positions are stored as fractions of the picture, so a different picture

@@ -79,11 +79,34 @@
     areas = state.areas; block = state.block;
     changed();
   }
-  function changed() { dirty = true; draw(); }
+  function changed() {
+    dirty = true;
+    if (blockActive()) remember(block);
+    draw();
+  }
+
+  // Blocks are saved with the layout, so re-editing shows the same rows,
+  // groups and gaps. They are found again by their set of ports.
+  var savedBlocks = (data.blocks || []).slice();
+  function signature(keys) { return keys.slice().sort().join('|'); }
+  function remember(b) {
+    var sig = signature(b.keys);
+    savedBlocks = savedBlocks.filter(function (s) { return signature(s.keys) !== sig; });
+    savedBlocks.push(JSON.parse(JSON.stringify(b)));
+  }
 
   function isSelected(k) { return selection.indexOf(k) >= 0; }
   function setSelection(keys) {
     selection = order.filter(function (k) { return keys.indexOf(k) >= 0; });
+    // Selecting the ports of a saved block brings its settings back.
+    if (!blockActive() && selection.length > 1) {
+      var sig = signature(selection);
+      var saved = savedBlocks.filter(function (s) { return signature(s.keys) === sig; })[0];
+      if (saved && selection.every(function (k) { return areas[k]; })) {
+        block = JSON.parse(JSON.stringify(saved));
+        block.keys = selection.slice();
+      }
+    }
     draw();
   }
   function placedSelection() { return selection.filter(function (k) { return areas[k]; }); }
@@ -96,7 +119,11 @@
   }
   // Editing a block's port on its own ends the block (the grid no longer holds).
   function breakBlock(keys) {
-    if (block && keys.some(function (k) { return block.keys.indexOf(k) >= 0; }) && !blockActive()) block = null;
+    if (block && keys.some(function (k) { return block.keys.indexOf(k) >= 0; }) && !blockActive()) {
+      var sig = signature(block.keys);
+      savedBlocks = savedBlocks.filter(function (s) { return signature(s.keys) !== sig; });
+      block = null;
+    }
   }
 
   // ----- sizes: one per port type -----
@@ -334,17 +361,20 @@
       if (document.activeElement !== input) input.value = placed.length ? (values[f] * 100).toFixed(2) : '';
     });
     $('nbf-place').classList.toggle('btn-primary', selection.length > 1 && !active);
-    // While a block is active its fields always show its own settings.
-    if (active) {
-      var shown = { 'nbf-rows': String(Math.min(block.rows, 4)), 'nbf-order': block.order,
-        'nbf-group': block.group ? String(block.group) : '', 'nbf-gap': block.group ? (block.groupGap * 100).toFixed(2) : '' };
+    // The fields show the active block's settings; for other placed selections,
+    // what they would become (read from the positions) until something is changed.
+    var shownBlock = active ? block :
+      (selection.length > 1 && placed.length === selection.length ? blockFromAreas() : null);
+    if (shownBlock) {
+      var shown = { 'nbf-rows': String(Math.min(shownBlock.rows, 4)), 'nbf-order': shownBlock.order,
+        'nbf-group': shownBlock.group ? String(shownBlock.group) : '',
+        'nbf-gap': shownBlock.group ? (shownBlock.groupGap * 100).toFixed(2) : '',
+        'nbf-gap-x': ((shownBlock.pitchX - shownBlock.w) * 100).toFixed(2),
+        'nbf-gap-y': shownBlock.rows > 1 ? ((shownBlock.pitchY - shownBlock.h) * 100).toFixed(2) : '' };
       Object.keys(shown).forEach(function (id) { if (document.activeElement !== $(id)) $(id).value = shown[id]; });
+    } else {
+      ['nbf-gap-x', 'nbf-gap-y'].forEach(function (id) { if (document.activeElement !== $(id)) $(id).value = ''; });
     }
-    ['x', 'y'].forEach(function (axis) {
-      var input = $('nbf-gap-' + axis);
-      if (document.activeElement === input) return;
-      input.value = active ? ((axis === 'x' ? block.pitchX - block.w : block.pitchY - block.h) * 100).toFixed(2) : '';
-    });
 
     // A clear label for what is selected: "48 × 1000BASE-T (1GE)".
     var badge = $('nbf-selection');
@@ -377,6 +407,12 @@
     var type = typeByKey[k];
     if (!type) return [k];
     return order.filter(function (o) { return typeByKey[o] === type && (!placedOnly || areas[o]); });
+  }
+
+  // The ports of the saved block that holds k, if any (Bulk clicks pick the block, not the whole type).
+  function blockOf(k) {
+    var saved = savedBlocks.filter(function (b) { return b.keys.indexOf(k) >= 0; })[0];
+    return saved && saved.keys.every(function (o) { return areas[o]; }) ? saved.keys.slice() : null;
   }
 
   function clickPort(k, e) {
@@ -432,7 +468,7 @@
       if (e.ctrlKey || e.metaKey || e.shiftKey) { clickPort(k, e); return; }
       // Bulk: the whole type; Manual: just this port (a drag then moves only it).
       if (mode === 'manual' && !(handle === 'size' && isSelected(k))) setSelection([k]);
-      else if (!isSelected(k)) setSelection(sameType(k, true));
+      else if (!isSelected(k)) setSelection(blockOf(k) || sameType(k, true));
       snapshot();
       var keys = placedSelection();
       drag = { mode: handle === 'size' ? 'size' : 'move', start: p, keys: keys,
@@ -680,11 +716,11 @@
     var cx = clientX === undefined ? box.left + box.width / 2 : clientX;
     var cy = clientY === undefined ? box.top + box.height / 2 : clientY;
     var fx = (cx - r.left) / r.width, fy = (cy - r.top) / r.height;
-    // The box keeps the unzoomed picture's height, so zooming never grows the page.
-    if (zoom === 1) scroller.style.height = canvas.getBoundingClientRect().height + 'px';
     zoom = Math.min(MAX_ZOOM, Math.max(1, value));
     canvas.style.width = zoom * 100 + '%';
-    if (zoom === 1) scroller.style.height = '';
+    // The box grows with the zoom, up to 60% of the window's height.
+    scroller.style.height = zoom === 1 ? '' :
+      Math.min(canvas.getBoundingClientRect().height, window.innerHeight * 0.6) + 'px';
     var r2 = canvas.getBoundingClientRect();
     scroller.scrollLeft += r2.left + fx * r2.width - cx;
     scroller.scrollTop += r2.top + fy * r2.height - cy;
@@ -742,7 +778,11 @@
       method: 'PUT',
       credentials: 'same-origin',
       headers: { 'Content-Type': 'application/json', 'Accept': 'application/json', 'X-CSRFToken': data.csrf_token },
-      body: JSON.stringify(body)
+      // Blocks whose ports are all still placed are kept with the layout.
+      body: JSON.stringify({
+        placements: body,
+        blocks: savedBlocks.filter(function (b) { return b.keys.every(function (k) { return areas[k]; }); })
+      })
     }).then(function (response) {
       if (!response.ok) return response.text().then(function (text) { throw new Error(response.status + ' ' + text.slice(0, 200)); });
       dirty = false;

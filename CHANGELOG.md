@@ -11,7 +11,8 @@ Fixed:
 - Hover card opens under the mouse pointer.
 - Port names from templates with `{vc_position}` are shown filled in, and virtual chassis members match their type's manual layout.
 - Editor port list: long names end in an ellipsis (full name on hover), type on its own line.
-- Faceplate tab and editor: scroll-wheel zoom with panning.
+- Faceplate tab and editor: scroll-wheel zoom with panning; the view grows taller while zoomed.
+- Editor: block settings (rows, groups, gaps) are saved with the layout and come back when re-editing.
 - Editor: full width with the port list below; Bulk and Manual modes; All of this type; port gap fields; placed ports re-form a block; clearer selection.
 - Editor: place ports as a block (select by type, rows, groups), stretch its spacing from the frame edges, adjustable group gap; box select, undo, zoom; ports of one type share one size in Bulk mode (Manual resizes only the selection).
 - "Expected ports" auto layout setting: positions without a port in NetBox are drawn as blank covers, in place when port names carry the position.

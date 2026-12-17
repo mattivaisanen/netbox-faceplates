@@ -76,6 +76,9 @@ class FaceplateLayout(NetBoxModel):
         help_text=_('What this face shows. Empty: the plugin defaults for the face.'),
     )
     description = models.CharField(verbose_name=_('description'), max_length=200, blank=True)
+    # The layout editor's blocks (ports, rows, order, groups, gaps), so re-editing
+    # shows the same settings. Only the editor reads it; drawing uses placements.
+    editor_blocks = models.JSONField(verbose_name=_('editor blocks'), default=list, blank=True, editable=False)
 
     class Meta:
         ordering = ('device_type', 'device', 'face')
