@@ -62,6 +62,8 @@ so the ports use the whole panel. Settings:
   names don't give every port its own position, ports keep their order and
   the blanks follow the last one. The hover card shows each port's position.
 - **Numbering starts**: *bottom* puts port 1 at the bottom of each column.
+- **Mirror lower jacks** (all layouts, on by default): RJ45 jacks stacked
+  in a column alternate, latch up then latch down, as on most switches.
 - **Port kinds**: what this side shows. Empty: the plugin's defaults
   (interfaces, front ports, console ports and module bays on the front;
   rear ports and power on the rear).

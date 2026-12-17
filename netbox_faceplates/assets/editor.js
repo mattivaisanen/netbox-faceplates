@@ -129,6 +129,8 @@
   // ----- sizes: one per port type -----
   var typeByKey = {};
   ports.forEach(function (p) { typeByKey[key(p)] = p.kind === 'modulebay' ? null : typeOf(p); });
+  var shapeByKey = {};
+  ports.forEach(function (p) { shapeByKey[key(p)] = p.shape; });
 
   // The size ports of this type already have, if any is placed.
   function sizeOfType(k) {
@@ -300,8 +302,29 @@
     });
   }
 
+  // RJ45 jacks stacked in a column alternate latch up / latch down, like
+  // render.mirrored_ports on the Faceplate tab.
+  function mirroredKeys() {
+    var result = {};
+    if (!$('nbf-mirror').checked) return result;
+    var columns = [];
+    order.filter(function (k) { return areas[k] && shapeByKey[k] === 'rj45'; })
+      .sort(function (a, b) { return areas[a].x - areas[b].x || areas[a].y - areas[b].y; })
+      .forEach(function (k) {
+        var a = areas[k], centre = a.x + a.w / 2;
+        var column = columns.filter(function (c) { return Math.abs(c.centre - centre) < a.w / 2; })[0];
+        if (column) column.keys.push(k); else columns.push({ centre: centre, keys: [k] });
+      });
+    columns.forEach(function (c) {
+      c.keys.sort(function (a, b) { return areas[a].y - areas[b].y; })
+        .forEach(function (k, n) { if (n % 2) result[k] = true; });
+    });
+    return result;
+  }
+
   function drawCanvas() {
     canvas.replaceChildren();
+    var flipped = mirroredKeys();
     ports.forEach(function (p) {
       var k = key(p), a = areas[k];
       if (!a) return;
@@ -310,7 +333,9 @@
       pct(node, a.x, a.y, a.w, a.h);
       node.title = nameOf(k);
       // The connector's outline, the same as on the Faceplate tab (markup from the server).
-      if (p.kind !== 'modulebay' && data.icons && data.icons[p.shape]) node.innerHTML = data.icons[p.shape];
+      if (p.kind !== 'modulebay' && data.icons && data.icons[p.shape]) {
+        node.innerHTML = flipped[k] ? data.icon_rj45_down : data.icons[p.shape];
+      }
       node.dataset.key = k;
       // One resize handle, on the first selected port; it resizes every selected port.
       if (k === placedSelection()[0]) {
@@ -698,6 +723,8 @@
   });
 
   $('nbf-filter').addEventListener('input', drawList);
+  $('nbf-mirror').checked = data.mirror_rows !== false;
+  $('nbf-mirror').addEventListener('change', changed);
   document.querySelectorAll('[name="nbf-mode"]').forEach(function (radio) {
     radio.addEventListener('change', function (e) { mode = e.target.value; draw(); });
   });
@@ -780,6 +807,7 @@
       // Blocks whose ports are all still placed are kept with the layout.
       body: JSON.stringify({
         placements: body,
+        mirror_rows: $('nbf-mirror').checked,
         blocks: savedBlocks.filter(function (b) { return b.keys.every(function (k) { return areas[k]; }); })
       })
     }).then(function (response) {

@@ -135,7 +135,7 @@ class DeviceOverrideView(ConditionalLoginRequiredMixin, View):
             layout = FaceplateLayout(device=device, face=face)
             if source is not None:
                 copied = ('mode', 'rows', 'flow', 'group_size', 'adapter_ports', 'expected_ports', 'numbering_start',
-                          'editor_blocks',
+                          'editor_blocks', 'mirror_rows',
                           'port_kinds', 'description')
                 for name in copied:
                     setattr(layout, name, getattr(source, name))
@@ -264,6 +264,8 @@ class FaceplateLayoutEditorView(generic.ObjectView):
             'blocks': instance.editor_blocks or [],
             # Each connector's outline, so placed ports look like they do on the Faceplate tab.
             'icons': {shape: render.icon(shape) for shape in {item.shape for item in items}},
+            'icon_rj45_down': render.icon('rj45', notch_up=False),
+            'mirror_rows': instance.mirror_rows,
             'save_url': reverse('plugins-api:netbox_faceplates-api:faceplatelayout-placements', args=[instance.pk]),
             'done_url': instance.get_absolute_url(),
             # NetBox's CSRF cookie is HttpOnly, so the script gets the token from the page.

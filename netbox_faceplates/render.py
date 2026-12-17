@@ -85,18 +85,41 @@ def _outline(dwg, box, item, key, w, h, notch_up):
     box.add(shape)
 
 
-def icon(shape_key):
+def mirrored_ports(placed):
+    """
+    Indexes of RJ45 ports drawn upside down (latch down). Jacks stacked in a
+    column alternate, as on real hardware: the top one's latch points up, the
+    one below it points down, and so on.
+    """
+    jacks = [(i, rect) for i, (item, rect) in enumerate(placed) if item.shape == 'rj45']
+    columns = []
+    for i, rect in sorted(jacks, key=lambda j: (j[1].x, j[1].y)):
+        centre = rect.x + rect.w / 2
+        for column in columns:
+            if abs(column['centre'] - centre) < rect.w / 2:
+                column['ports'].append((i, rect))
+                break
+        else:
+            columns.append({'centre': centre, 'ports': [(i, rect)]})
+    result = set()
+    for column in columns:
+        ordered = sorted(column['ports'], key=lambda j: j[1].y)
+        result.update(i for n, (i, _rect) in enumerate(ordered) if n % 2)
+    return result
+
+
+def icon(shape_key, notch_up=True):
     """A free port's outline as a standalone SVG string (the layout editor draws areas with it)."""
     shape = SHAPES[shape_key]
     dwg = svgwrite.Drawing(size=('100%', '100%'), profile='full', debug=False)
     dwg.viewbox(0, 0, shape.width, shape.height)
     dwg.attribs['preserveAspectRatio'] = 'none'
     port = PortInfo(kind='frontport', name='', type='lc-apc' if shape_key in ('lc', 'sc', 'mpo') else '')
-    _outline(dwg, dwg, port, shape.key, shape.width, shape.height, True)
+    _outline(dwg, dwg, port, shape.key, shape.width, shape.height, notch_up)
     return dwg.tostring()
 
 
-def _connector(dwg, item, rect, face_height, outline=False):
+def _connector(dwg, item, rect, outline=False, notch_up=True):
     """One port as a nested SVG in its rectangle, drawn at its shape's own size and stretched to fit."""
     shape = SHAPES[item.shape]
     w, h = shape.width, shape.height
@@ -110,16 +133,15 @@ def _connector(dwg, item, rect, face_height, outline=False):
     key = shape.key
 
     if outline:
-        _outline(dwg, box, item, key, w, h, rect.y + rect.h / 2 < face_height / 2)
+        _outline(dwg, box, item, key, w, h, notch_up)
         if item.disabled:
             box.add(dwg.line((2, h - 2), (w - 2, 2), stroke=c.DISABLED_STRIKE, stroke_width=2.5))
         return box
 
     if key == 'rj45':
         box.add(dwg.rect((0, 0), (w, h), rx=1, fill=JACK_BODY))
-        # The latch notch points away from the middle of the faceplate, like real stacked jacks.
-        top_half = rect.y + rect.h / 2 < face_height / 2
-        box.add(dwg.path(d='M3 6h4v-3h8v3h4v10h-16z' if top_half else 'M3 2h16v10h-4v3h-8v-3h-4z', **hole))
+        # Latch notch up, or down for the lower jack of a stacked pair (see mirrored_ports).
+        box.add(dwg.path(d='M3 6h4v-3h8v3h4v10h-16z' if notch_up else 'M3 2h16v10h-4v3h-8v-3h-4z', **hole))
     elif key in ('sfp', 'qsfp'):
         box.add(dwg.rect((0, 0), (w, h), fill=CAGE_BODY))
         box.add(dwg.rect((3, 5), (w - 6, h - 10), **hole))
@@ -210,11 +232,13 @@ def render(face, interactive=False, embed_picture=False):
 
     for rect in face.blanks:
         dwg.add(_blank(dwg, rect))
+    mirror = face.mirror_rows
+    flipped = mirrored_ports(face.placed) if mirror else set()
     for index, (item, rect) in enumerate(face.placed):
         if item.kind == PortKindChoices.MODULEBAY:
             element = _bay(dwg, item, rect)
         else:
-            element = _connector(dwg, item, rect, height, outline=bool(href))
+            element = _connector(dwg, item, rect, outline=bool(href), notch_up=index not in flipped)
         if interactive:
             group = dwg.g(class_='nbf-port', tabindex='0', role='button', **{'data-port': index})
             group['aria-label'] = item.name

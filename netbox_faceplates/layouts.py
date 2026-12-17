@@ -32,6 +32,8 @@ class Face:
     unplaced: list = field(default_factory=list)
     # Rects of blank positions (auto layouts with "Expected ports").
     blanks: list = field(default_factory=list)
+    # Draw the lower jack of stacked RJ45 pairs upside down (latch down).
+    mirror_rows: bool = True
 
 
 def default_kinds(face):
@@ -76,7 +78,8 @@ def build_face(face, device=None, device_type=None, layout=None, user=None, deta
     else:
         items = ports.type_ports(device_type, kinds)
 
-    result = Face(face=face, height=height, layout=layout, source=_describe(layout))
+    result = Face(face=face, height=height, layout=layout, source=_describe(layout),
+                  mirror_rows=layout.mirror_rows if layout is not None else True)
     if layout is not None and layout.mode == ModeChoices.MANUAL:
         result.picture = picture_of(layout, device_type, face)
         _place_manual(result, items, layout)

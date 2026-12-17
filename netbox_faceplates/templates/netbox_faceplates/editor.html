@@ -59,6 +59,10 @@
         <label>{% trans "Port gap ↕" %} %
           <input type="number" min="0" step="0.1" class="form-control form-control-sm" id="nbf-gap-y" style="width:5rem">
         </label>
+        <label class="form-check form-switch mb-1" title="{% trans "Draw the lower RJ45 of each stacked pair upside down (latch down)" %}">
+          <input class="form-check-input" type="checkbox" id="nbf-mirror" checked>
+          <span class="form-check-label">{% trans "Mirror lower jacks" %}</span>
+        </label>
         <button type="button" class="btn btn-sm" id="nbf-place"><i class="mdi mdi-view-grid-plus-outline"></i> {% trans "Place as block" %}</button>
         <div class="ms-auto text-end">
           <div class="text-muted">{% trans "Zoom" %} <span id="nbf-zoom-level">100%</span></div>

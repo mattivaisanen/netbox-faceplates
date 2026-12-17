@@ -42,6 +42,8 @@ class FaceplateLayoutViewSet(NetBoxModelViewSet):
                 PortPlacement.objects.bulk_create(PortPlacement(layout=layout, **p) for p in serializer.validated_data)
                 if blocks is not None:
                     layout.editor_blocks = blocks
+                if isinstance(request.data, dict) and 'mirror_rows' in request.data:
+                    layout.mirror_rows = bool(request.data['mirror_rows'])
                 layout.save()  # change-logs the layout and updates last_updated
         data = serializers.PortPlacementSerializer(layout.placements.all(), many=True).data
         return Response(data)

@@ -75,6 +75,10 @@ class FaceplateLayout(NetBoxModel):
         verbose_name=_('port kinds'),
         help_text=_('What this face shows. Empty: the plugin defaults for the face.'),
     )
+    mirror_rows = models.BooleanField(
+        verbose_name=_('mirror lower jacks'), default=True,
+        help_text=_('Draw the lower RJ45 of each stacked pair upside down (latch down), as on most switches.'),
+    )
     description = models.CharField(verbose_name=_('description'), max_length=200, blank=True)
     # The layout editor's blocks (ports, rows, order, groups, gaps), so re-editing
     # shows the same settings. Only the editor reads it; drawing uses placements.
