@@ -86,7 +86,7 @@ def _outline(dwg, box, item, key, w, h, notch_up):
     line = edge or (item.body if key in ('lc', 'sc', 'mpo') else OUTLINE_FREE)
     thin = {'vector-effect': 'non-scaling-stroke', 'stroke-linejoin': 'round'}
     box.add(dwg.path(d=d, fill='none', stroke=OUTLINE_HALO, stroke_width=3.5, stroke_opacity=0.6, **thin))
-    shape = dwg.path(d=d, fill=plug or '#000', stroke=line, stroke_width=1.6, **thin)
+    shape = dwg.path(d=d, fill=plug or '#000', stroke=line, stroke_width=1.6, class_='nbf-fill', **thin)
     shape['fill-opacity'] = 0.85 if plug else 0  # transparent but still hoverable
     box.add(shape)
 
@@ -132,7 +132,8 @@ def _connector(dwg, item, rect, outline=False, notch_up=True):
     box = dwg.svg(insert=(round(rect.x, 2), round(rect.y, 2)), size=(round(rect.w, 2), round(rect.h, 2)),
                   viewBox=f'0 0 {w} {h}', preserveAspectRatio='none')
     plug, edge = _plug(item.status)
-    hole = {'fill': plug or c.OPENING}
+    # The opening, where a plug shows; class nbf-fill lets the tab colour it (ports picked for a cable).
+    hole = {'fill': plug or c.OPENING, 'class_': 'nbf-fill'}
     if plug:
         hole.update(stroke=edge, stroke_width=1)
     body = item.body
@@ -157,10 +158,10 @@ def _connector(dwg, item, rect, outline=False, notch_up=True):
         box.add(dwg.rect((0, tab_y), (w, tab_h), fill=_darker(body)))
         box.add(dwg.rect((2, 0), (w - 4, h), rx=2, fill=body))
         if key == 'lc':
-            opening = dwg.rect((3.5, 2), (15, 15), rx=1.5, fill=plug or EMPTY_FERRULE)
+            opening = dwg.rect((3.5, 2), (15, 15), rx=1.5, fill=plug or EMPTY_FERRULE, class_='nbf-fill')
             centre, radius = (11, 9.5), 3.2
         else:
-            opening = dwg.rect((5, 4), (14, 18), rx=1.5, fill=plug or EMPTY_FERRULE)
+            opening = dwg.rect((5, 4), (14, 18), rx=1.5, fill=plug or EMPTY_FERRULE, class_='nbf-fill')
             centre, radius = (12, 13), 3.4
         if plug:
             opening.update({'stroke': edge, 'stroke-width': 1})
@@ -169,12 +170,14 @@ def _connector(dwg, item, rect, outline=False, notch_up=True):
     elif key == 'mpo':
         box.add(dwg.rect((0, 0), (w, h), rx=2, fill=body))
         box.add(dwg.rect((26, 2), (8, 4), fill=_darker(body)))  # key
-        box.add(dwg.rect((8, 7), (44, 10), fill=plug or EMPTY_FERRULE, **({'stroke': edge} if plug else {})))
+        box.add(dwg.rect((8, 7), (44, 10), fill=plug or EMPTY_FERRULE, class_='nbf-fill',
+                         **({'stroke': edge} if plug else {})))
         if not plug:
             box.add(dwg.rect((14, 11), (32, 2), fill='#0b0c0e'))
     elif key in ('inlet', 'outlet'):
         box.add(dwg.rect((0, 0), (w, h), rx=3, fill='#1b1d21'))
         box.add(dwg.path(d='M12 8h32l6 7v21h-44v-21z', fill=plug or ('#3a3f47' if key == 'inlet' else '#0b0c0e'),
+                         class_='nbf-fill',
                          **({'stroke': edge} if plug else {})))
         if not plug:
             # Pins on an inlet (C14), slots on an outlet (C13).

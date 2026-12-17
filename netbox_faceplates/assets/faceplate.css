@@ -106,5 +106,5 @@
 .nbf-num-bottom { top: 100%; left: 50%; transform: translateX(-50%); }
 
 /* Ports picked for one cable (Ctrl-click or Select multiple) */
-/* Picked for one cable end: the whole port filled orange (deeper than the amber of a planned cable), like the green of a connected one. */
-.nbf-port.nbf-picked > .nbf-ring { fill: #fd7e14; fill-opacity: .95; stroke: #a84a00; stroke-width: 1.5; }
+/* Picked for one cable end: the opening filled orange (deeper than the amber of a planned cable), as a plug fills it green. */
+.nbf-port.nbf-picked .nbf-fill { fill: #fd7e14 !important; fill-opacity: .9 !important; stroke: #a84a00; }

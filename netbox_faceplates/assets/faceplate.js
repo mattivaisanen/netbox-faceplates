@@ -165,7 +165,8 @@
     if (!connectButton) return;
     connectButton.classList.toggle('d-none', !picks.length);
     if (picks.length) {
-      connectButton.querySelector('span').textContent = t('Connect {count} ports', { count: picks.length });
+      connectButton.querySelector('span').textContent = picks.length > 1
+        ? t('Connect {count} ports', { count: picks.length }) : t('Connect cable');
       connectButton.href = connectUrl(picks[0].card.model, picks.map(function (p) { return p.card.pk; }));
     }
   }
