@@ -30,7 +30,7 @@
     {% endif %}
     {% for f in faces %}
       {# Layout actions are rarely needed here, so they sit in a small menu (not on the component tabs). #}
-      {% if compact %}{% elif f.editor_url or f.own_layout and f.can_change or f.layout and not f.own_layout or f.add_url %}
+      {% if compact %}{% elif f.editor_url or f.own_layout and f.can_change or f.layout and not f.own_layout or f.add_url or f.apply_template_url %}
         <div class="dropdown{% if not cable %} ms-auto{% endif %} nbf-face-actions{% if not forloop.first %} d-none{% endif %}" data-face="{{ forloop.counter0 }}">
           <button type="button" class="btn btn-sm btn-ghost-secondary" data-bs-toggle="dropdown" aria-expanded="false" aria-label="{% trans "Layout" %}" title="{{ f.face.source }}">
             <i class="mdi mdi-dots-vertical"></i>
@@ -54,6 +54,9 @@
               {% endif %}
             {% elif f.add_url %}
               <li><a class="dropdown-item" href="{{ f.add_url }}"><i class="mdi mdi-plus-thick"></i> {% trans "Add layout" %}</a></li>
+            {% endif %}
+            {% if f.apply_template_url %}
+              <li><a class="dropdown-item" href="{{ f.apply_template_url }}"><i class="mdi mdi-content-duplicate"></i> {% trans "Apply template" %}</a></li>
             {% endif %}
           </ul>
         </div>

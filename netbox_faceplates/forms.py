@@ -24,11 +24,16 @@ class FaceplateLayoutForm(NetBoxModelForm):
         choices=PortKindChoices, required=False, label=_('Port kinds'),
         help_text=_('What this face shows. None picked: the plugin defaults for the face.'),
     )
+    reference_type = DynamicModelChoiceField(
+        queryset=DeviceType.objects.all(), required=False, label=_('Reference device type'),
+        help_text=_("Templates only: whose ports and picture the editor shows"),
+    )
 
     # Essentials first, then the settings of the chosen mode (the other mode's
     # section is hidden by layout_form.js), then numbers, then rarely used options.
     fieldsets = (
         FieldSet('device_type', 'device', 'face', 'mode', 'description', 'tags', name=_('Layout')),
+        FieldSet('name', 'reference_type', name=_('Template')),
         FieldSet('image', name=_('Manual layout')),
         FieldSet(
             'adapter_ports', 'expected_ports', 'rows', 'flow', 'group_size', 'numbering_start',
@@ -41,10 +46,9 @@ class FaceplateLayoutForm(NetBoxModelForm):
     class Meta:
         model = FaceplateLayout
         fields = (
-            'device_type', 'device', 'face', 'mode', 'image', 'rows', 'flow', 'group_size', 'adapter_ports',
-            'expected_ports', 'numbering_start', 'port_kinds', 'label_side', 'label_size',
-            'mirror_rows', 'description',
-            'tags',
+            'device_type', 'device', 'name', 'reference_type', 'face', 'mode', 'image', 'rows', 'flow', 'group_size',
+            'adapter_ports', 'expected_ports', 'numbering_start', 'port_kinds', 'label_side', 'label_size',
+            'mirror_rows', 'description', 'tags',
         )
 
     def clean_image(self):
@@ -62,7 +66,11 @@ class FaceplateLayoutFilterForm(NetBoxModelFilterSetForm):
     model = FaceplateLayout
     fieldsets = (
         FieldSet('q', 'filter_id', 'tag'),
-        FieldSet('device_type_id', 'device_id', 'face', 'mode', name=_('Layout')),
+        FieldSet('device_type_id', 'device_id', 'face', 'mode', 'is_template', name=_('Layout')),
+    )
+    is_template = forms.NullBooleanField(
+        required=False, label=_('Template'), widget=forms.Select(choices=[('', '---------'), ('true', _('Yes')),
+                                                                         ('false', _('No'))]),
     )
     device_type_id = DynamicModelMultipleChoiceField(
         queryset=DeviceType.objects.all(), required=False, label=_('Device type'),

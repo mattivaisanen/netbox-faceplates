@@ -12,6 +12,7 @@ Changed:
 - Port numbers default to size 9 (layouts on the old default 11 move to 9), with a little more space beside the port.
 
 New:
+- Layout templates: save any layout as a named template ("Save as template"), then apply it to a device type from its Faceplate tab ("Apply template"). Applying copies the template into the type's own layout; ports it doesn't place are listed. Templates have their own menu entry.
 - Port numbers "Top row above, bottom row below", for crowded two-row panels where numbers beside ports have no room.
 - Faceplate above the list on a device's Interfaces, Front ports, Rear ports, Console and Power tabs (setting `component_tab_faceplates`).
 - Front faceplate preview on the device page, under Management, for devices that have a faceplate.

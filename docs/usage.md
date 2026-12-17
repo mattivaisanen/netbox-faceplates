@@ -90,6 +90,26 @@ so the ports use the whole panel. Settings:
   (interfaces, front ports, console ports and module bays on the front;
   rear ports and power on the rear).
 
+## Templates
+
+Many device types share most of their front panel, e.g. a family of
+switches with the same 48 copper ports and a few different uplinks. Make
+the layout once and reuse it:
+
+1. Open a finished layout and choose **Save as template**, with a name
+   such as *48 copper + 4 SFP*. Its device type becomes the template's
+   reference type, whose ports and picture the editor shows when you edit
+   the template.
+2. On another device type's Faceplate tab, choose **Apply template** in
+   the menu and pick the template. It is copied into that type's own
+   layout (replacing one that is already there), so it can be changed for
+   that type alone. Ports the template doesn't place, such as the other
+   uplinks, are listed under the faceplate to place by hand.
+
+A template is not linked to the types it was applied to: changing it later
+only affects types it is applied to afterwards. **Faceplate templates** in
+the Plugins menu lists them all.
+
 ## Manual layouts
 
 Set **Mode** to *Manual*. The picture is the device type's front or rear

@@ -11,6 +11,7 @@ from ..models import FaceplateLayout, PortPlacement
 class FaceplateLayoutSerializer(NetBoxModelSerializer):
     device_type = DeviceTypeSerializer(nested=True, required=False, allow_null=True)
     device = DeviceSerializer(nested=True, required=False, allow_null=True)
+    reference_type = DeviceTypeSerializer(nested=True, required=False, allow_null=True)
     face = ChoiceField(choices=FaceChoices)
     mode = ChoiceField(choices=ModeChoices, required=False)
     flow = ChoiceField(choices=FlowChoices, required=False)
@@ -20,9 +21,10 @@ class FaceplateLayoutSerializer(NetBoxModelSerializer):
     class Meta:
         model = FaceplateLayout
         fields = (
-            'id', 'url', 'display_url', 'display', 'device_type', 'device', 'face', 'mode', 'image', 'rows', 'flow',
-            'group_size', 'adapter_ports', 'expected_ports', 'numbering_start', 'port_kinds', 'label_side',
-            'label_size', 'mirror_rows', 'description', 'tags', 'custom_fields', 'created', 'last_updated',
+            'id', 'url', 'display_url', 'display', 'device_type', 'device', 'name', 'reference_type', 'face', 'mode',
+            'image', 'rows', 'flow', 'group_size', 'adapter_ports', 'expected_ports', 'numbering_start', 'port_kinds',
+            'label_side', 'label_size', 'mirror_rows', 'description', 'tags', 'custom_fields', 'created',
+            'last_updated',
         )
         brief_fields = ('id', 'url', 'display', 'device_type', 'device', 'face', 'mode')
 
