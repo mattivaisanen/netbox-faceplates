@@ -4,6 +4,7 @@
 <link rel="stylesheet" href="{% faceplate_asset 'faceplate.css' %}">
 <div class="card nbf-card">
   <div class="nbf-toolbar">
+    {% if not stacked %}
     <div class="btn-group btn-group-sm" role="group" aria-label="{% trans "Side" %}">
       {% for f in faces %}
         <button type="button" class="btn btn-outline-primary nbf-side{% if forloop.first %} active{% endif %}" data-face="{{ forloop.counter0 }}" aria-pressed="{% if forloop.first %}true{% else %}false{% endif %}">{{ f.name }}</button>
@@ -17,6 +18,7 @@
         {% endfor %}
       </div>
     {% endfor %}
+    {% endif %}
     {% if cable %}
       {# Pick several free ports (Ctrl-click, or this toggle) and connect them as one cable's A side. #}
       <div class="d-flex gap-2 align-items-center ms-auto">
@@ -27,8 +29,8 @@
       </div>
     {% endif %}
     {% for f in faces %}
-      {# Layout actions are rarely needed here, so they sit in a small menu. #}
-      {% if f.editor_url or f.own_layout and f.can_change or f.layout and not f.own_layout or f.add_url %}
+      {# Layout actions are rarely needed here, so they sit in a small menu (not on the component tabs). #}
+      {% if compact %}{% elif f.editor_url or f.own_layout and f.can_change or f.layout and not f.own_layout or f.add_url %}
         <div class="dropdown{% if not cable %} ms-auto{% endif %} nbf-face-actions{% if not forloop.first %} d-none{% endif %}" data-face="{{ forloop.counter0 }}">
           <button type="button" class="btn btn-sm btn-ghost-secondary" data-bs-toggle="dropdown" aria-expanded="false" aria-label="{% trans "Layout" %}" title="{{ f.face.source }}">
             <i class="mdi mdi-dots-vertical"></i>
@@ -60,12 +62,21 @@
   </div>
   <div class="nbf-body">
     {% for f in faces %}
-      <div class="nbf-face-wrap{% if not forloop.first %} d-none{% endif %}" data-face="{{ forloop.counter0 }}">
+      <div class="nbf-face-wrap{% if not forloop.first and not stacked %} d-none{% endif %}" data-face="{{ forloop.counter0 }}">
+        {% if stacked %}
+          {# Virtual chassis members, one under the other: each with its name and legend. #}
+          <div class="nbf-legend nbf-member">
+            <strong>{{ f.title }}</strong>
+            {% for entry in f.legend %}
+              <span><i class="nbf-swatch {{ entry.css }}"{% if entry.colour %} style="background:{{ entry.colour }}"{% endif %}></i>{{ entry.label }}{% if entry.count is not None %} <strong>{{ entry.count }}</strong>{% endif %}</span>
+            {% endfor %}
+          </div>
+        {% endif %}
         <div class="nbf-stage">
           {{ f.svg }}
           <div class="nbf-hovercard card d-none" role="dialog"></div>
         </div>
-        {% if f.unplaced %}
+        {% if f.unplaced and not compact %}
           <div class="small text-muted mt-1">
             {% trans "Not placed in this layout" %}:
             {% for item in f.unplaced %}<span class="badge text-bg-secondary me-1">{{ item.name }}</span>{% endfor %}

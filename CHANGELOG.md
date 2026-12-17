@@ -3,10 +3,16 @@
 ## Unreleased
 
 Changed:
+- Hover card: the cable is on the type line ("via cable #9") instead of its own rows.
+- Ports picked for a cable are filled orange instead of glowing; with ports picked, a free port's card offers "Connect N ports".
+- Component tabs show only the faceplate (no layout menu or list of unplaced ports). On the Interfaces tab of a virtual chassis member, every member's faceplate is shown, each with its name.
+- Device page preview: the link to the Faceplate tab is in the panel header.
+- Auto layouts shrunk to fit a 1U panel still spread across its full width.
 - Faceplates are opt-in: a device gets one when it or its device type has a layout, or its role is in the new `auto_device_roles` setting. Devices without one show no tab, preview or faceplate anywhere. Replaces `elevation_auto_without_image`.
 - Port numbers default to size 9 (layouts on the old default 11 move to 9), with a little more space beside the port.
 
 New:
+- Port numbers "Top row above, bottom row below", for crowded two-row panels where numbers beside ports have no room.
 - Faceplate above the list on a device's Interfaces, Front ports, Rear ports, Console and Power tabs (setting `component_tab_faceplates`).
 - Front faceplate preview on the device page, under Management, for devices that have a faceplate.
 - Hover card of patch panel, console and power ports shows both ends of the cable path.

@@ -10,6 +10,8 @@
 
 /* Ports on the tab: pointer, a ring on hover and keyboard focus. */
 .nbf-port { cursor: pointer; outline: none; }
+.nbf-member { margin: .25rem 0; }
+.nbf-face-wrap + .nbf-face-wrap .nbf-member { margin-top: .75rem; }
 .nbf-ring { stroke: none; pointer-events: none; }
 .nbf-port:hover > .nbf-ring, .nbf-port:focus-visible > .nbf-ring, .nbf-port.nbf-active > .nbf-ring {
   stroke: var(--tblr-primary, #1c64b8); stroke-width: 2.5;
@@ -104,4 +106,5 @@
 .nbf-num-bottom { top: 100%; left: 50%; transform: translateX(-50%); }
 
 /* Ports picked for one cable (Ctrl-click or Select multiple) */
-.nbf-port.nbf-picked { filter: drop-shadow(0 0 1.5px #f59f00) drop-shadow(0 0 1.5px #f59f00); }
+/* Picked for one cable end: the whole port filled orange (deeper than the amber of a planned cable), like the green of a connected one. */
+.nbf-port.nbf-picked > .nbf-ring { fill: #fd7e14; fill-opacity: .95; stroke: #a84a00; stroke-width: 1.5; }

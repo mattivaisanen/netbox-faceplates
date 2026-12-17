@@ -42,10 +42,17 @@ class ComponentTabFaceplate(PluginTemplateExtension):
         try:
             # The side these ports are usually on (plugin defaults), when that side has a faceplate.
             face = 'front' if kind in NetBoxFaceplatesConfig.settings('front_port_kinds') else 'rear'
-            if face not in layouts.faces_with_faceplate(device):
+            # A virtual chassis lists every member's interfaces here, so show every member's faceplate.
+            members = None
+            if kind == 'interface' and device.virtual_chassis_id:
+                members = list(device.virtual_chassis.members.order_by('vc_position', 'name'))
+                if not any(face in layouts.faces_with_faceplate(m) for m in members):
+                    return ''
+            elif face not in layouts.faces_with_faceplate(device):
                 return ''
-            return self.render('netbox_faceplates/inc/component_faceplate.html',
-                               device_card_context(request, device, [face]))
+            context = device_card_context(request, device, [face], members=members)
+            context['compact'] = True  # just the faceplate: no layout menu, no "not placed" list
+            return self.render('netbox_faceplates/inc/component_faceplate.html', context)
         except Exception:  # a faceplate must never break NetBox's own tab
             logger.exception('Faceplate on component tab failed for device %s', device.pk)
             return ''

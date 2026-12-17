@@ -1,14 +1,17 @@
-{% extends 'ui/panels/_base.html' %}
 {% load i18n %}
 {% load netbox_faceplates %}
-
-{% block panel_content %}
-  <link rel="stylesheet" href="{% faceplate_asset 'faceplate.css' %}">
-  {# A plain picture of the front; hover cards and actions are on the Faceplate tab. #}
+{# A plain picture of the front; hover cards and actions are on the Faceplate tab. #}
+<link rel="stylesheet" href="{% faceplate_asset 'faceplate.css' %}">
+<div class="card">
+  <h2 class="card-header">
+    {{ title }}
+    <div class="card-actions">
+      <a href="{{ tab_url }}" class="btn btn-ghost-primary btn-sm"><i class="mdi mdi-arrow-right" aria-hidden="true"></i> {% trans "Faceplate tab" %}</a>
+    </div>
+  </h2>
   <div class="nbf-preview p-2">
     <a href="{{ tab_url }}" title="{% trans "Open the Faceplate tab" %}">
       {% for svg in faces %}{{ svg }}{% endfor %}
     </a>
-    <div class="text-end mt-1"><a href="{{ tab_url }}" class="small">{% trans "Open the Faceplate tab" %} <i class="mdi mdi-arrow-right"></i></a></div>
   </div>
-{% endblock %}
+</div>

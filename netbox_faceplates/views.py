@@ -92,13 +92,25 @@ class DeviceFaceplateTab(ViewTab):
         return super().render(instance)
 
 
-def device_card_context(request, device, faces):
-    """Context of the faceplate card (inc/faceplate_card.html) for these faces of a device."""
-    faces = [
-        _face_context(layouts.build_face(face, device=device, user=request.user), request, 'device', device)
-        for face in faces
-    ]
+def device_card_context(request, device, faces, members=None):
+    """
+    Context of the faceplate card (inc/faceplate_card.html) for these faces of
+    a device. With `members` (virtual chassis members), the card shows that
+    face of every member that has one, one under the other, each with its name.
+    """
+    if members:
+        faces = [
+            dict(_face_context(layouts.build_face(face, device=m, user=request.user), request, 'device', m),
+                 title=m.name or str(m))
+            for m in members for face in faces if face in layouts.faces_with_faceplate(m)
+        ]
+    else:
+        faces = [
+            _face_context(layouts.build_face(face, device=device, user=request.user), request, 'device', device)
+            for face in faces
+        ]
     return {
+        'stacked': bool(members),
         'faces': faces,
         'cards': [f['cards'] for f in faces],
         # The type's layouts can be copied into a device override.
