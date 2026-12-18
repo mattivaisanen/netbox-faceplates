@@ -4,6 +4,7 @@
 
 Changed:
 - LC ports look like LC: a small square opening with the latch on the left and a two-ring ferrule, in the proportions of a duplex LC (6.25 mm pitch). Ports stacked in one adapter share one body with a wall between them; when both are cabled, the duplex clip joins their latches. SC pairs share one body too.
+- SC ports drawn in SC proportions (12.7 mm pitch): the plug housing centred in the adapter with the key cutout on the left, two-ring ferrule, and the duplex clip when both ports of a pair are cabled.
 - Hover card: the cable is on the type line ("via cable #9") instead of its own rows.
 - Ports picked for a cable are filled orange instead of glowing; with ports picked, a free port's card offers "Connect N ports".
 - Component tabs show only the faceplate (no layout menu or list of unplaced ports). On the Interfaces tab of a virtual chassis member, every member's faceplate is shown, each with its name.
