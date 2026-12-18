@@ -69,6 +69,13 @@ def _plug(status):
 LC_OPENING = 'M6.5 2.5h14v14h-14v-1.75h-3v-10.5h3z'
 LC_CENTRE_X = 13.5
 
+# An SC port's opening in its 24 x 26 box (26 = the 12.7 mm pitch of a duplex
+# adapter): the 7.4 x 9 mm plug housing (14 x 18.4), so stacked ports keep a
+# wall of about 7.6, centred in the body, with the cutout for the plug's key
+# on its left.
+SC_OPENING = 'M5 3.8h14v18.4h-14v-5.7h-2v-7h2z'
+SC_CENTRE_X = 12
+
 
 # Outline shapes (manual layouts over a picture), in each shape's own units.
 def _outline_path(key, w, h, notch_up=True):
@@ -82,6 +89,8 @@ def _outline_path(key, w, h, notch_up=True):
         return f'M0.5 0.5h{w / 2 - 5}v3h9v-3h{w / 2 - 5}v{h - 1}h-{w - 1}z'
     if key == 'lc':
         return LC_OPENING
+    if key == 'sc':
+        return SC_OPENING
     if key in ('inlet', 'outlet'):
         return f'M8 0.5h{w - 16}l7.5 8v{h - 9}h-{w - 1}v-{h - 9}z'
     return f'M0.5 0.5h{w - 1}v{h - 1}h-{w - 1}z'
@@ -203,16 +212,7 @@ def _connector(dwg, item, rect, outline=False, notch_up=True, role=None):
     elif key == 'lc':
         _lc(dwg, box, item, role)
     elif key == 'sc':
-        # SC adapter: flange, coloured body, the big square opening with its 2.5 mm ferrule.
-        place = role[0] if role else None
-        _adapter_body(dwg, box, body, w, h, place, (6, 14))
-        y1 = 0.5 if place in ('bottom', 'middle') else 4
-        y2 = h - 0.5 if place in ('top', 'middle') else 22
-        opening = dwg.rect((5, y1), (14, y2 - y1), rx=1.5, fill=plug or EMPTY_FERRULE, class_='nbf-fill')
-        if plug:
-            opening.update({'stroke': edge, 'stroke-width': 1})
-        box.add(opening)
-        box.add(dwg.circle((12, (y1 + y2) / 2), 3.4, fill=edge or '#0b0c0e'))
+        _sc(dwg, box, item, role)
     elif key == 'mpo':
         box.add(dwg.rect((0, 0), (w, h), rx=2, fill=body))
         box.add(dwg.rect((26, 2), (8, 4), fill=_darker(body)))  # key
@@ -296,6 +296,39 @@ def _lc(dwg, box, item, role):
     else:
         box.add(dwg.circle(centre, 2.6, fill=EMPTY_FERRULE))
         box.add(dwg.circle(centre, 1.1, fill='#9aa0a8'))
+
+
+def _sc(dwg, box, item, role):
+    """
+    An SC adapter port, in proportion to a duplex SC adapter (12.7 mm pitch):
+    the opening is the plug's 7.4 x 9 mm housing, with the cutout for the
+    plug's key on its left, and the 2.5 mm ferrule as two rings.
+
+    Free: a dark opening with the ferrule's sleeve. Cabled: the plug fills
+    the opening and its key the cutout. Ports stacked in one adapter share one
+    body, and a cabled pair's keys are joined by the duplex clip, one bar down
+    the left over the wall.
+    """
+    plug, edge = _plug(item.status)
+    w, h = SHAPES['sc'].width, SHAPES['sc'].height
+    place, duplex = role or (None, False)
+    _adapter_body(dwg, box, item.body, w, h, place, (6, 14))
+    opening = dwg.path(d=SC_OPENING, fill=plug or c.OPENING, class_='nbf-fill')
+    if plug:
+        opening.update({'stroke': edge, 'stroke-width': 1})
+    box.add(opening)
+    centre = (SC_CENTRE_X, h / 2)
+    if plug:
+        box.add(dwg.rect((3, h / 2 - 3.5), (2, 7), fill=edge))  # the plug's key
+        if duplex:
+            # The duplex clip: a bar from this key on to the other half's, over the wall.
+            y, height = (h / 2, h / 2) if duplex == 'upper' else (0, h / 2)
+            box.add(dwg.rect((3, y), (2, height), fill=edge))
+        box.add(dwg.circle(centre, 3.6, fill='none', stroke=edge, stroke_width=1))
+        box.add(dwg.circle(centre, 1.5, fill=edge))
+    else:
+        box.add(dwg.circle(centre, 3.6, fill=EMPTY_FERRULE))
+        box.add(dwg.circle(centre, 1.5, fill='#9aa0a8'))
 
 
 def _bay(dwg, item, rect):
