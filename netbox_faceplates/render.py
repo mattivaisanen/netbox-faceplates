@@ -243,38 +243,87 @@ def render(face, interactive=False, embed_picture=False):
         dwg.add(_blank(dwg, rect))
     mirror = face.mirror_rows
     flipped = mirrored_ports(face.placed) if mirror else set()
+    # Everything a port number must keep clear of, and the face between the ears.
+    obstacles = [rect for _item, rect in face.placed] + list(face.blanks)
+    bounds = (EAR_WIDTH, 0, FACE_WIDTH - EAR_WIDTH, height)
+    numbers = _numbers(face)
+    scale, gap = _number_fit(numbers, obstacles, bounds)
     for index, (item, rect) in enumerate(face.placed):
         if item.kind == PortKindChoices.MODULEBAY:
             element = _bay(dwg, item, rect)
         else:
             element = _connector(dwg, item, rect, outline=bool(href), notch_up=index not in flipped)
-        if item.label and item.kind != PortKindChoices.MODULEBAY:
-            # Manual layouts: the number in the port's name, on the side set for it.
-            numbers = re.findall(r'\d+', item.name)
-            text = numbers[-1] if numbers else item.name
-            dwg.add(_label(dwg, text, item.label, rect, item.label_size, on_picture=bool(href)))
+        if index in numbers:
+            text, side, _rect, size = numbers[index]
+            dwg.add(_label(dwg, text, side, rect, size * scale, gap, on_picture=bool(href)))
         if interactive:
             group = dwg.g(class_='nbf-port', tabindex='0', role='button', **{'data-port': index})
             group['aria-label'] = item.name
             group.add(element)
             element = group
         dwg.add(element)
-    for label in face.labels:
-        dwg.add(_label(dwg, label.text, label.side, label.rect, label.size, on_picture=bool(href)))
+    for key, (text, side, rect, size) in numbers.items():
+        if isinstance(key, str):  # auto layout numbers, drawn over the ports
+            dwg.add(_label(dwg, text, side, rect, size * scale, gap, on_picture=bool(href)))
     return dwg.tostring()
 
 
-def _label(dwg, text, side, rect, size, on_picture):
-    """A port or adapter number, written on one side of its rect at the layout's size, so all line up."""
-    size = size or LABEL_SIZE
-    gap = autolayout.LABEL_GAP
+def _numbers(face):
+    """
+    Every number to write on the face as {key: (text, side, rect, size)}:
+    keyed by port index for manual layouts (drawn with their port), by
+    'auto-N' for an auto layout's numbers (drawn after all ports).
+    """
+    numbers = {}
+    for index, (item, rect) in enumerate(face.placed):
+        if item.label and item.kind != PortKindChoices.MODULEBAY:
+            # Manual layouts: the number in the port's name, on the side set for it.
+            digits = re.findall(r'\d+', item.name)
+            text = digits[-1] if digits else item.name
+            numbers[index] = (text, _side(item.label), rect, item.label_size or LABEL_SIZE)
+    for n, label in enumerate(face.labels):
+        numbers[f'auto-{n}'] = (label.text, _side(label.side), label.rect, label.size or LABEL_SIZE)
+    return numbers
+
+
+def _number_fit(numbers, obstacles, bounds):
+    """
+    (scale, gap) shared by all numbers on a face, so they stay one size and
+    line up: scale shrinks every number alike when one has to shrink to keep
+    clear of the ports; gap (a share of the font size) is the tightest gap any
+    number needs. Every number is measured as wide as the widest one, so "9"
+    and "10" end at the same distance from their ports.
+    """
+    if not numbers:
+        return 1.0, 0
+    digits = max(len(text) for text, _side, _rect, _size in numbers.values())
+    scale = min(autolayout.place_label(rect, side, size, digits, obstacles, bounds)[0] / size
+                for _text, side, rect, size in numbers.values())
+    gap = min(autolayout.place_label(rect, side, size * scale, digits, obstacles, bounds, shrink=False)[1]
+              / (size * scale) for _text, side, rect, size in numbers.values())
+    return scale, gap
+
+
+def _side(side):
+    return side if side in ('left', 'right', 'bottom') else 'top'
+
+
+def _label(dwg, text, side, rect, size, gap, on_picture):
+    """
+    A port or adapter number, written on one side of its rect, gap * size
+    away from it. The gap comes from the free space around the ports
+    (_number_fit), so it scales with the port spacing instead of being fixed.
+    """
+    gap *= size
+    cap = size * autolayout.LABEL_CAP
     cx, cy = rect.x + rect.w / 2, rect.y + rect.h / 2
+    # y is the text baseline: digits sit on it and reach up one cap height.
     x, y, anchor = {
-        'left': (rect.x - gap, cy + size * 0.35, 'end'),
-        'right': (rect.x + rect.w + gap, cy + size * 0.35, 'start'),
+        'left': (rect.x - gap, cy + cap / 2, 'end'),
+        'right': (rect.x + rect.w + gap, cy + cap / 2, 'start'),
         'top': (cx, rect.y - gap, 'middle'),
-        'bottom': (cx, rect.y + rect.h + gap + size * 0.8, 'middle'),
-    }.get(side, (cx, rect.y - gap, 'middle'))
+        'bottom': (cx, rect.y + rect.h + gap + cap, 'middle'),
+    }[side]
     label = dwg.text(text, insert=(round(x, 2), round(y, 2)), text_anchor=anchor, font_size=round(size, 1),
                      font_family=LABEL_FONT, font_weight='600', fill=LABEL_TEXT)
     label['pointer-events'] = 'none'
