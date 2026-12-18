@@ -10,6 +10,7 @@ Changed:
 - Auto layouts shrunk to fit a 1U panel still spread across its full width.
 - Faceplates are opt-in: a device gets one when it or its device type has a layout, or its role is in the new `auto_device_roles` setting. Devices without one show no tab, preview or faceplate anywhere. Replaces `elevation_auto_without_image`.
 - Port numbers default to size 9 (layouts on the old default 11 move to 9), with a little more space beside the port.
+- Port number spacing is worked out from the room around each port instead of a fixed distance: it grows and shrinks with the font size and port spacing, keeps a number nearer its own port than the next one, and shrinks all numbers on a face alike when they don't fit. Middle rows of "Top row above, bottom row below" get room for their numbers above them.
 
 New:
 - Layout templates: save any layout as a named template ("Save as template"), then apply it to a device type from its Faceplate tab ("Apply template"). Applying copies the template into the type's own layout; ports it doesn't place are listed. Templates have their own menu entry.

@@ -39,8 +39,14 @@ GROUP_GAP = 14  # extra space between groups inside a block
 BLOCK_GAP = 30  # space between blocks
 EDGE = 16  # space between the ears and the first or last port
 MARGIN_Y = 10  # space above and below the ports
-LABEL_GAP = 3  # space between a port and its number
-LABEL_DIGIT = 0.62  # width of one digit, as a share of the font size
+# Port number spacing. Everything is a share of the number's font size, so the
+# spacing grows and shrinks with the numbers (and the numbers with the ports).
+LABEL_DIGIT = 0.62  # width of one digit
+LABEL_CAP = 0.73  # height of a digit
+LABEL_GAP = 0.5  # gap between a port and its number kept free in auto layouts
+LABEL_GAP_MIN = 0.3  # the gap never gets smaller than this...
+LABEL_GAP_MAX = 0.8  # ...or bigger, so a number with lots of space around it stays by its own port
+LABEL_SHRINK = 0.65  # a number with too little space shrinks down to this share of its size, not further
 MAX_SPREAD = 2  # when spreading, a column gap grows by at most this many port widths
 EMPTY_BAY = (120, 60)  # size of an empty module bay plate
 BAY_PADDING = 8
@@ -109,11 +115,11 @@ class Unit:
 ADAPTER_GAP_Y = 8  # space between adapters stacked in one column
 
 
-def _unit(shape, settings, count=1):
+def _unit(shape, settings, count=1, rows=1):
     """
     The unit for a shape: a single port, or an adapter when "ports per adapter"
     is set, with room around it for port numbers (count = ports in the block,
-    for how many digits they have).
+    for how many digits they have; rows = unit rows in the block).
     """
     ports = max(1, settings.adapter_ports or 1)
     gap_x, gap_y = shape.gap_x, shape.gap_y if ports == 1 else max(shape.gap_y, ADAPTER_GAP_Y)
@@ -122,16 +128,21 @@ def _unit(shape, settings, count=1):
     highest = max(count, settings.expected_ports or 0)
     highest = math.ceil(highest / ports)  # adapters are numbered, not their ports
     size = settings.label_size or 9
-    across = (math.ceil(size * LABEL_DIGIT * len(str(highest))) + LABEL_GAP + 2) * settings.label_room
-    down = (math.ceil(size) + LABEL_GAP) * settings.label_room
+    # Room for the number and a gap on both sides of it (the gap to the next
+    # port is also covered by the ports' own spacing).
+    across = size * (LABEL_DIGIT * len(str(highest)) + 2 * LABEL_GAP) * settings.label_room
+    down = size * (LABEL_CAP + 2 * LABEL_GAP) * settings.label_room
     room = tuple(across if s in sides and s in ('left', 'right') else down if s in sides else 0
                  for s in ('left', 'top', 'right', 'bottom'))
     # Numbers sit in the gaps between ports, so they never run into the next one.
-    # "Outside" numbers sit only above the top row and below the bottom row: the
-    # room is at the block's edges, not between rows.
+    # "Outside" numbers sit above the top row and below the bottom row: the
+    # room is at the block's edges. Rows between (3 or more rows) have theirs
+    # above them, so each gap between rows keeps room for one row of numbers.
     gap_x += room[0] + room[2]
     if not outside:
         gap_y += room[1] + room[3]
+    elif rows > 2:
+        gap_y += down
     return Unit(shape.width, shape.height * ports, gap_x, gap_y, ports=ports, room=room)
 
 
@@ -191,12 +202,12 @@ def _options(shape, n, settings, max_height):
         # A row count set by hand always wins, even if the block then has to
         # shrink to fit the panel height. The setting counts rows of ports:
         # an adapter of two ports is two of them.
-        rows = max(1, math.ceil(settings.rows / unit.ports))
-        return [(unit, min(rows, count))]
+        rows = min(max(1, math.ceil(settings.rows / unit.ports)), count)
+        return [(_unit(shape, settings, n, rows), rows)]
     max_rows = max(1, int((max_height + unit.gap_y) // (unit.height + unit.gap_y)))
     if unit.ports > 1:
         max_rows += 1  # one more row of adapters is often better than one very long row, even shrunk
-    return [(unit, rows) for rows in range(1, min(max_rows, count) + 1)]
+    return [(_unit(shape, settings, n, rows), rows) for rows in range(1, min(max_rows, count) + 1)]
 
 
 def _blocks(items):
@@ -257,6 +268,58 @@ def _layout_blocks(items, settings, max_width, max_height, spread=False):
             rects[index] = rect.moved(x, top)
         x += width + BLOCK_GAP + extra
     return rects, x - BLOCK_GAP - extra, tallest
+
+
+def place_label(rect, side, size, digits, obstacles, bounds, shrink=True):
+    """
+    (font size, gap) for a number written on one side of rect.
+
+    The gap is worked out from the free space on that side: the distance to
+    the nearest port (or the plate's edge) in front of the number. A third of
+    the space left over after the number goes between the number and its own
+    port and two thirds beyond it, so it is always clear which port a number
+    belongs to. The gap stays within LABEL_GAP_MIN..LABEL_GAP_MAX of the font
+    size; when even the smallest gap doesn't fit, the number shrinks (down to
+    LABEL_SHRINK) rather than touch a port, unless shrink is False.
+
+    obstacles: Rects of everything drawn (ports, blanks, bays); ones that
+    overlap rect itself (the ports of the number's own adapter, its bay) are
+    ignored. bounds: (left, top, right, bottom) of the usable face.
+    """
+    left, top, right, bottom = bounds
+    width, height = size * LABEL_DIGIT * digits, size * LABEL_CAP
+    cx, cy = rect.x + rect.w / 2, rect.y + rect.h / 2
+    eps = 0.01
+
+    def overlaps(r):
+        return r.x < rect.x + rect.w - eps and r.x + r.w > rect.x + eps and \
+            r.y < rect.y + rect.h - eps and r.y + r.h > rect.y + eps
+
+    others = [r for r in obstacles if not overlaps(r)]
+    if side in ('left', 'right'):
+        # Ports level with the number (it is centred on its port's height).
+        level = [r for r in others if r.y < cy + height / 2 and r.y + r.h > cy - height / 2]
+        if side == 'left':
+            free = rect.x - max([r.x + r.w for r in level if r.x + r.w <= rect.x + eps] + [left])
+        else:
+            free = min([r.x for r in level if r.x >= rect.x + rect.w - eps] + [right]) - rect.x - rect.w
+        need = width
+    else:
+        # Ports in line with the number (it is centred on its port's width).
+        level = [r for r in others if r.x < cx + width / 2 and r.x + r.w > cx - width / 2]
+        if side == 'bottom':
+            free = min([r.y for r in level if r.y >= rect.y + rect.h - eps] + [bottom]) - rect.y - rect.h
+        else:
+            free = rect.y - max([r.y + r.h for r in level if r.y + r.h <= rect.y + eps] + [top])
+        need = height
+
+    gap = (free - need) / 3
+    if gap >= LABEL_GAP_MIN * size or not shrink:
+        return size, max(LABEL_GAP_MIN * size, min(gap, LABEL_GAP_MAX * size))
+    # Too tight: shrink the number until the smallest gap fits (need and gap both scale with size).
+    scale = max(LABEL_SHRINK, free / (size * (need / size + 3 * LABEL_GAP_MIN)))
+    size *= min(1.0, scale)
+    return size, LABEL_GAP_MIN * size
 
 
 def _slots(names, expected, adapter_ports):
