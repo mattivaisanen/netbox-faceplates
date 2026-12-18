@@ -74,16 +74,26 @@ class Settings:
     spread: bool = True
     label_side: str = ''  # port numbers beside ports: room is kept for them on that side
     label_size: float = 9  # font size of the numbers
+    label_per_port: bool = False  # with adapters: number every port instead of each adapter once
     label_room: float = 1.0  # share of the room for numbers kept (less when the panel is full, see _auto_layout)
 
 
-def number_sides(side, ports):
+def number_sides(side, ports, per_port=False):
     """
     Where the ports of one unit (top to bottom) get their numbers: a side
     each, or None for none. Adapters are numbered once, so only their first
-    port carries the number, written beside the whole adapter.
+    port carries the number, written beside the whole adapter. Numbered per
+    port, a side's numbers go beside each port; above or below (and the
+    "outside" option) go above the top port and below the bottom one, with
+    any ports between numbered on the left.
     """
-    return [side or None] + [None] * (ports - 1)
+    if not side:
+        return [None] * ports
+    if ports == 1 or not per_port:
+        return [side] + [None] * (ports - 1)
+    if side in ('left', 'right'):
+        return [side] * ports
+    return ['top'] + ['left'] * (ports - 2) + ['bottom']
 
 
 @dataclass
@@ -123,10 +133,13 @@ def _unit(shape, settings, count=1, rows=1):
     """
     ports = max(1, settings.adapter_ports or 1)
     gap_x, gap_y = shape.gap_x, shape.gap_y if ports == 1 else max(shape.gap_y, ADAPTER_GAP_Y)
-    outside = settings.label_side == 'outside'
-    sides = {'top', 'bottom'} if outside else set(number_sides(settings.label_side, ports)) - {None}
+    per_port = settings.label_per_port and ports > 1
+    # Ports numbered inside adapters always have their numbers above and below each adapter.
+    outside = settings.label_side == 'outside' and not per_port
+    sides = {'top', 'bottom'} if outside else set(number_sides(settings.label_side, ports, per_port)) - {None}
     highest = max(count, settings.expected_ports or 0)
-    highest = math.ceil(highest / ports)  # adapters are numbered, not their ports
+    if not per_port:
+        highest = math.ceil(highest / ports)  # adapters are numbered, not their ports
     size = settings.label_size or 9
     # Room for the number and a gap on both sides of it (the gap to the next
     # port is also covered by the ports' own spacing).
@@ -268,7 +281,7 @@ def _layout_blocks(items, settings, max_width, max_height, spread=False):
     return rects, x - BLOCK_GAP - extra, tallest
 
 
-def place_label(rect, side, size, digits, obstacles, bounds, shrink=True):
+def place_label(rect, side, size, digits, obstacles, bounds, shrink=True, facing=()):
     """
     (font size, gap) for a number written on one side of rect.
 
@@ -282,7 +295,9 @@ def place_label(rect, side, size, digits, obstacles, bounds, shrink=True):
 
     obstacles: Rects of everything drawn (ports, blanks, bays); ones that
     overlap rect itself (the ports of the number's own adapter, its bay) are
-    ignored. bounds: (left, top, right, bottom) of the usable face.
+    ignored. bounds: (left, top, right, bottom) of the usable face. facing:
+    Rects whose own number is written towards this one (below the port above
+    a number written on top, and so on); the space between them is shared.
     """
     left, top, right, bottom = bounds
     width, height = size * LABEL_DIGIT * digits, size * LABEL_CAP
@@ -294,22 +309,28 @@ def place_label(rect, side, size, digits, obstacles, bounds, shrink=True):
             r.y < rect.y + rect.h - eps and r.y + r.h > rect.y + eps
 
     others = [r for r in obstacles if not overlaps(r)]
+    # (distance, Rect) to each port in front of the number; the plate's edge counts too (Rect None).
     if side in ('left', 'right'):
         # Ports level with the number (it is centred on its port's height).
         level = [r for r in others if r.y < cy + height / 2 and r.y + r.h > cy - height / 2]
         if side == 'left':
-            free = rect.x - max([r.x + r.w for r in level if r.x + r.w <= rect.x + eps] + [left])
+            ahead = [(rect.x - r.x - r.w, r) for r in level if r.x + r.w <= rect.x + eps] + [(rect.x - left, None)]
         else:
-            free = min([r.x for r in level if r.x >= rect.x + rect.w - eps] + [right]) - rect.x - rect.w
+            ahead = [(r.x - rect.x - rect.w, r) for r in level if r.x >= rect.x + rect.w - eps]
+            ahead.append((right - rect.x - rect.w, None))
         need = width
     else:
         # Ports in line with the number (it is centred on its port's width).
         level = [r for r in others if r.x < cx + width / 2 and r.x + r.w > cx - width / 2]
         if side == 'bottom':
-            free = min([r.y for r in level if r.y >= rect.y + rect.h - eps] + [bottom]) - rect.y - rect.h
+            ahead = [(r.y - rect.y - rect.h, r) for r in level if r.y >= rect.y + rect.h - eps]
+            ahead.append((bottom - rect.y - rect.h, None))
         else:
-            free = rect.y - max([r.y + r.h for r in level if r.y + r.h <= rect.y + eps] + [top])
+            ahead = [(rect.y - r.y - r.h, r) for r in level if r.y + r.h <= rect.y + eps] + [(rect.y - top, None)]
         need = height
+    free, nearest = min(ahead, key=lambda pair: pair[0])
+    if nearest is not None and nearest in facing:
+        free /= 2  # that port's number faces this one: each gets half the space between them
 
     gap = (free - need) / 3
     if gap >= LABEL_GAP_MIN * size or not shrink:
@@ -452,6 +473,11 @@ def _numbered_layout(items, settings, u_height):
         rects = _auto_layout(items, replace(settings, label_room=room), u_height)
         if _port_width(items, rects) >= target:
             return rects
+    if settings.label_per_port and (settings.adapter_ports or 1) > 1 and settings.label_side not in ('left', 'right'):
+        # Every port of stacked adapters numbered above and below: two rows of numbers
+        # share each gap between adapter rows, so they always keep half their room
+        # (the ports shrink a little instead of the numbers running into each other).
+        return _auto_layout(items, replace(settings, label_room=0.5), u_height)
     return _auto_layout(items, replace(settings, label_room=0), u_height)
 
 

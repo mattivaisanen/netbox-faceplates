@@ -78,10 +78,13 @@ so the ports use the whole panel. Settings:
 - **Numbering starts**: *bottom* puts port 1 at the bottom of each column.
 - **Port numbers**: **Side** writes a number beside every port (1-96 on a
   96-port panel), or beside every adapter when **Ports per adapter** is set
-  (1-48 on a 96-fibre duplex panel). The number is the panel position, so
+  (1-48 on a 96-fibre duplex panel). With **Ports per adapter** set,
+  **Number** switches to *Each port*: every port gets its own number (1-96),
+  above the top port and below the bottom port of each adapter (ports between
+  them on the left), or beside each port with *Left* or *Right*. The number is the panel position, so
   blank positions are numbered too. Room for the numbers is kept between
   rows and columns when the panel has space; ports never shrink for it.
-  On a full two-row panel, *Top row above, bottom row below* fits best. **Size** is the font size (default 11; a 1U face is 92
+  On a full two-row panel, *Top row above, bottom row below* fits best. **Size** is the font size (default 9; a 1U face is 92
   high), and applies to manual layouts as well. Off by default. In the editor, **Numbers** sets it for the selected ports, and
   *Top row above, bottom row below* labels a two-row block in one go.
 - **Mirror lower jacks** (all layouts, on by default): RJ45 jacks stacked

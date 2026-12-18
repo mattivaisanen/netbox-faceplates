@@ -43,7 +43,7 @@ SHAPES = {
     'sfp': Shape('sfp', 30, 18),
     'qsfp': Shape('qsfp', 40, 22),
     # One LC port; "ports per adapter" = 2 stacks two of them into a duplex adapter.
-    'lc': Shape('lc', 22, 19, gap_x=14, gap_y=8),
+    'lc': Shape('lc', 24, 19, gap_x=12, gap_y=8),
     'sc': Shape('sc', 24, 26, 6, 6),
     'mpo': Shape('mpo', 60, 24, 12, 10),
     'inlet': Shape('inlet', 56, 44, 16, 8),

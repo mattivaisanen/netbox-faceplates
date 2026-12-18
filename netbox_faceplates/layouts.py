@@ -13,7 +13,7 @@ from django.db.models import Q
 from django.utils.translation import gettext as _
 
 from . import autolayout, ports
-from .choices import FaceChoices, ModeChoices, PortKindChoices
+from .choices import FaceChoices, LabelPerChoices, ModeChoices, PortKindChoices
 from .connectors import EAR_WIDTH, FACE_WIDTH, SHAPES
 from .models import FaceplateLayout
 
@@ -71,7 +71,7 @@ def settings_of(layout):
     return autolayout.Settings(
         rows=layout.rows, flow=layout.flow, group_size=layout.group_size, numbering_start=layout.numbering_start,
         adapter_ports=layout.adapter_ports or 1, expected_ports=layout.expected_ports,
-        label_side=layout.label_side, label_size=layout.label_size,
+        label_side=layout.label_side, label_size=layout.label_size, label_per_port=layout.label_per == 'port',
     )
 
 
@@ -117,7 +117,8 @@ def _number_auto(result, items, rects, positions, blank_positions, layout):
     panel position: from "Expected ports" when set (blanks are numbered too),
     else read from the names (see autolayout._slots), else the place in the
     list. With ports per adapter set, each adapter is numbered once instead
-    (1-48 on a 96-fibre panel), beside the whole adapter.
+    (1-48 on a 96-fibre panel), beside the whole adapter, unless the layout
+    numbers each port (autolayout.number_sides says where those go).
     """
     per = layout.adapter_ports or 1
     plain = [i for i, item in enumerate(items)
@@ -135,11 +136,21 @@ def _number_auto(result, items, rects, positions, blank_positions, layout):
     spots = [(slot, rects[i]) for i, slot in zip(plain, slots)] + list(zip(blank_positions, result.blanks))
     adapters = {}
     for slot, rect in spots:
-        adapters.setdefault((slot - 1) // per, []).append(rect)
+        adapters.setdefault((slot - 1) // per, []).append((slot, rect))
 
     # Numbers shrink with the ports when a crowded layout is scaled down to fit.
     first = items[plain[0]]
     size = layout.label_size * min(1.0, rects[plain[0]].w / SHAPES[first.shape].width)
+    if per > 1 and layout.label_per == LabelPerChoices.PORT:
+        # Every port numbered: the side goes by where the port sits in its adapter,
+        # top to bottom, so "Numbering starts: bottom" still gets its numbers outside.
+        for members in adapters.values():
+            members.sort(key=lambda pair: pair[1].y)
+            sides = autolayout.number_sides(layout.label_side, len(members), per_port=True)
+            for (slot, rect), side in zip(members, sides):
+                result.labels.append(Label(str(slot), side if len(members) > 1 else 'top', rect, size))
+        return
+    adapters = {adapter: [rect for _slot, rect in members] for adapter, members in adapters.items()}
     boxes = []
     for adapter, box in sorted(adapters.items()):
         x1, y1 = min(r.x for r in box), min(r.y for r in box)

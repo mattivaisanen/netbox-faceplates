@@ -39,7 +39,7 @@ class FaceplateLayoutForm(NetBoxModelForm):
             'adapter_ports', 'expected_ports', 'rows', 'flow', 'group_size', 'numbering_start',
             name=_('Auto layout'),
         ),
-        FieldSet('label_side', 'label_size', name=_('Port numbers')),
+        FieldSet('label_side', 'label_per', 'label_size', name=_('Port numbers')),
         FieldSet('port_kinds', 'mirror_rows', name=_('Advanced')),
     )
 
@@ -47,7 +47,7 @@ class FaceplateLayoutForm(NetBoxModelForm):
         model = FaceplateLayout
         fields = (
             'device_type', 'device', 'name', 'reference_type', 'face', 'mode', 'image', 'rows', 'flow', 'group_size',
-            'adapter_ports', 'expected_ports', 'numbering_start', 'port_kinds', 'label_side', 'label_size',
+            'adapter_ports', 'expected_ports', 'numbering_start', 'port_kinds', 'label_side', 'label_per', 'label_size',
             'mirror_rows', 'description', 'tags',
         )
 

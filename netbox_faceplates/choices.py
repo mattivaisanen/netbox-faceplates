@@ -61,6 +61,17 @@ class LabelSideChoices(ChoiceSet):
     )
 
 
+class LabelPerChoices(ChoiceSet):
+    """With ports per adapter set: number each adapter once, or every port in it."""
+    ADAPTER = 'adapter'
+    PORT = 'port'
+
+    CHOICES = (
+        (ADAPTER, _('Each adapter')),
+        (PORT, _('Each port')),
+    )
+
+
 class PortKindChoices(ChoiceSet):
     """The physical things a faceplate can show, named like NetBox's models."""
     INTERFACE = 'interface'

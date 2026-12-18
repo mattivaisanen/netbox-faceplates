@@ -63,6 +63,13 @@ def _plug(status):
     return None, None
 
 
+# An LC port's opening in its 24 x 19 box (19 = the 6.25 mm pitch of a duplex
+# adapter): a 14 x 14 square, so stacked ports keep a 5-unit wall between
+# them, with the latch's slot (three quarters of the opening) to its left.
+LC_OPENING = 'M6.5 2.5h14v14h-14v-1.75h-3v-10.5h3z'
+LC_CENTRE_X = 13.5
+
+
 # Outline shapes (manual layouts over a picture), in each shape's own units.
 def _outline_path(key, w, h, notch_up=True):
     """SVG path of a connector's silhouette, filling its w x h box."""
@@ -73,6 +80,8 @@ def _outline_path(key, w, h, notch_up=True):
         return f'M0.5 0.5h{w - 1}v{h - 5}h-5v4h-{w - 11}v-4h-5z'
     if key == 'mpo':
         return f'M0.5 0.5h{w / 2 - 5}v3h9v-3h{w / 2 - 5}v{h - 1}h-{w - 1}z'
+    if key == 'lc':
+        return LC_OPENING
     if key in ('inlet', 'outlet'):
         return f'M8 0.5h{w - 16}l7.5 8v{h - 9}h-{w - 1}v-{h - 9}z'
     return f'M0.5 0.5h{w - 1}v{h - 1}h-{w - 1}z'
@@ -114,6 +123,41 @@ def mirrored_ports(placed):
     return result
 
 
+def _stacked(upper, lower):
+    """True when lower sits right under upper, touching: two ports of one adapter."""
+    return abs(upper.y + upper.h - lower.y) < 0.5 and abs(upper.x - lower.x) < 0.5
+
+
+def adapter_roles(placed):
+    """
+    LC and SC ports stacked in one adapter (touching, one above the other),
+    as {index: (place, duplex)}: place is 'top', 'middle' or 'bottom' in the
+    adapter, so the ports are drawn as one adapter body with a thin wall
+    between them, like a real duplex adapter. duplex is True for both ports
+    of a cabled pair (top and the one under it): their LC latches are joined
+    by a duplex clip.
+    """
+    fibre = sorted((i for i, (item, _rect) in enumerate(placed) if item.shape in ('lc', 'sc')),
+                   key=lambda i: (round(placed[i][1].x, 1), placed[i][1].y))
+    below = {}  # index -> index of the port right under it in the same adapter
+    for i, j in zip(fibre, fibre[1:]):
+        (item, upper), (other, lower) = placed[i], placed[j]
+        if other.shape == item.shape and _stacked(upper, lower):
+            below[i] = j
+    above = {j: i for i, j in below.items()}
+    roles = {}
+    for i in set(below) | set(above):
+        place = 'middle' if i in below and i in above else 'top' if i in below else 'bottom'
+        roles[i] = (place, False)
+    # Duplex plugs: cabled pairs, taken top down so a port is in one pair only.
+    for i in sorted(below, key=lambda i: fibre.index(i)):
+        j = below[i]
+        if roles[i][1] or not (_plug(placed[i][0].status)[0] and _plug(placed[j][0].status)[0]):
+            continue
+        roles[i], roles[j] = (roles[i][0], 'upper'), (roles[j][0], 'lower')
+    return roles
+
+
 def icon(shape_key, notch_up=True):
     """A free port's outline as a standalone SVG string (the layout editor draws areas with it)."""
     shape = SHAPES[shape_key]
@@ -125,8 +169,12 @@ def icon(shape_key, notch_up=True):
     return dwg.tostring()
 
 
-def _connector(dwg, item, rect, outline=False, notch_up=True):
-    """One port as a nested SVG in its rectangle, drawn at its shape's own size and stretched to fit."""
+def _connector(dwg, item, rect, outline=False, notch_up=True, role=None):
+    """
+    One port as a nested SVG in its rectangle, drawn at its shape's own size and
+    stretched to fit. role (see adapter_roles) draws a port of a stacked
+    adapter, or a plug as one half of a duplex plug.
+    """
     shape = SHAPES[item.shape]
     w, h = shape.width, shape.height
     box = dwg.svg(insert=(round(rect.x, 2), round(rect.y, 2)), size=(round(rect.w, 2), round(rect.h, 2)),
@@ -152,21 +200,19 @@ def _connector(dwg, item, rect, outline=False, notch_up=True):
     elif key in ('sfp', 'qsfp'):
         box.add(dwg.rect((0, 0), (w, h), fill=CAGE_BODY))
         box.add(dwg.rect((3, 5), (w - 6, h - 10), **hole))
-    elif key in ('lc', 'sc'):
-        # Adapter: side tab, coloured body, then the port opening with its ferrule.
-        tab_y, tab_h = (4, 11) if key == 'lc' else (6, 14)
-        box.add(dwg.rect((0, tab_y), (w, tab_h), fill=_darker(body)))
-        box.add(dwg.rect((2, 0), (w - 4, h), rx=2, fill=body))
-        if key == 'lc':
-            opening = dwg.rect((3.5, 2), (15, 15), rx=1.5, fill=plug or EMPTY_FERRULE, class_='nbf-fill')
-            centre, radius = (11, 9.5), 3.2
-        else:
-            opening = dwg.rect((5, 4), (14, 18), rx=1.5, fill=plug or EMPTY_FERRULE, class_='nbf-fill')
-            centre, radius = (12, 13), 3.4
+    elif key == 'lc':
+        _lc(dwg, box, item, role)
+    elif key == 'sc':
+        # SC adapter: flange, coloured body, the big square opening with its 2.5 mm ferrule.
+        place = role[0] if role else None
+        _adapter_body(dwg, box, body, w, h, place, (6, 14))
+        y1 = 0.5 if place in ('bottom', 'middle') else 4
+        y2 = h - 0.5 if place in ('top', 'middle') else 22
+        opening = dwg.rect((5, y1), (14, y2 - y1), rx=1.5, fill=plug or EMPTY_FERRULE, class_='nbf-fill')
         if plug:
             opening.update({'stroke': edge, 'stroke-width': 1})
         box.add(opening)
-        box.add(dwg.circle(centre, radius, fill=edge or '#0b0c0e'))
+        box.add(dwg.circle((12, (y1 + y2) / 2), 3.4, fill=edge or '#0b0c0e'))
     elif key == 'mpo':
         box.add(dwg.rect((0, 0), (w, h), rx=2, fill=body))
         box.add(dwg.rect((26, 2), (8, 4), fill=_darker(body)))  # key
@@ -191,6 +237,65 @@ def _connector(dwg, item, rect, outline=False, notch_up=True):
     if item.disabled:
         box.add(dwg.line((2, h - 2), (w - 2, 2), stroke=c.DISABLED_STRIKE, stroke_width=2.5))
     return box
+
+
+def _adapter_body(dwg, box, body, w, h, place, flange):
+    """
+    A fibre adapter's coloured body and its side flanges. A port inside a
+    stacked adapter (place 'top', 'middle', 'bottom') has square corners
+    where it meets the next port, and the flanges sit around that join, so
+    the ports read as one adapter.
+    """
+    flange_y, flange_h = flange
+    if place == 'top':
+        flange_y, flange_h = h - flange_h / 2, flange_h / 2
+    elif place == 'bottom':
+        flange_y, flange_h = 0, flange_h / 2
+    elif place == 'middle':
+        flange_y, flange_h = 0, h
+    box.add(dwg.rect((0, flange_y), (w, flange_h), fill=_darker(body)))
+    box.add(dwg.rect((2, 0), (w - 4, h), rx=2, fill=body))
+    if place in ('top', 'middle'):
+        box.add(dwg.rect((2, h / 2), (w - 4, h / 2), fill=body))  # square bottom corners
+    if place in ('bottom', 'middle'):
+        box.add(dwg.rect((2, 0), (w - 4, h / 2), fill=body))  # square top corners
+
+
+def _lc(dwg, box, item, role):
+    """
+    An LC adapter port, in proportion to a duplex LC drawing (6.25 mm pitch):
+    a square opening about three quarters of the pitch, a wall a quarter of
+    the pitch between stacked ports, the slot for the latch's fixed base
+    (three quarters of the opening) on its left, as on nearly all LC panels,
+    and the ferrule as two rings. The latch's spring arm is left out.
+
+    Free: a dark opening with the ferrule. Cabled: the plug fills the opening
+    and its latch the slot. Ports stacked in one adapter (role from
+    adapter_roles) share one body, and a cabled pair's latch bases are joined
+    by the fixed part of the duplex clip, one bar down the left over the wall.
+    """
+    plug, edge = _plug(item.status)
+    w, h = SHAPES['lc'].width, SHAPES['lc'].height
+    place, duplex = role or (None, False)
+    _adapter_body(dwg, box, item.body, w, h, place, (5, 9))
+    # Same geometry upright or stacked: the box's height is the pitch, so the
+    # 2.5 margins top and bottom make the wall between stacked ports.
+    opening = dwg.path(d=LC_OPENING, fill=plug or c.OPENING, class_='nbf-fill')
+    if plug:
+        opening.update({'stroke': edge, 'stroke-width': 1})
+    box.add(opening)
+    centre = (LC_CENTRE_X, h / 2)
+    if plug:
+        box.add(dwg.rect((3.5, h / 2 - 5.25), (3, 10.5), fill=edge))  # the latch's fixed base
+        if duplex:
+            # The duplex clip's fixed part: a bar joining this latch base to the other half's, over the wall.
+            y, height = (h / 2, h / 2) if duplex == 'upper' else (0, h / 2)
+            box.add(dwg.rect((3.5, y), (3, height), fill=edge))
+        box.add(dwg.circle(centre, 2.6, fill='none', stroke=edge, stroke_width=0.9))
+        box.add(dwg.circle(centre, 1.1, fill=edge))
+    else:
+        box.add(dwg.circle(centre, 2.6, fill=EMPTY_FERRULE))
+        box.add(dwg.circle(centre, 1.1, fill='#9aa0a8'))
 
 
 def _bay(dwg, item, rect):
@@ -243,6 +348,7 @@ def render(face, interactive=False, embed_picture=False):
         dwg.add(_blank(dwg, rect))
     mirror = face.mirror_rows
     flipped = mirrored_ports(face.placed) if mirror else set()
+    roles = adapter_roles(face.placed)
     # Everything a port number must keep clear of, and the face between the ears.
     obstacles = [rect for _item, rect in face.placed] + list(face.blanks)
     bounds = (EAR_WIDTH, 0, FACE_WIDTH - EAR_WIDTH, height)
@@ -252,7 +358,8 @@ def render(face, interactive=False, embed_picture=False):
         if item.kind == PortKindChoices.MODULEBAY:
             element = _bay(dwg, item, rect)
         else:
-            element = _connector(dwg, item, rect, outline=bool(href), notch_up=index not in flipped)
+            element = _connector(dwg, item, rect, outline=bool(href), notch_up=index not in flipped,
+                                 role=roles.get(index))
         if index in numbers:
             text, side, _rect, size = numbers[index]
             dwg.add(_label(dwg, text, side, rect, size * scale, gap, on_picture=bool(href)))
@@ -297,10 +404,17 @@ def _number_fit(numbers, obstacles, bounds):
     if not numbers:
         return 1.0, 0
     digits = max(len(text) for text, _side, _rect, _size in numbers.values())
-    scale = min(autolayout.place_label(rect, side, size, digits, obstacles, bounds)[0] / size
-                for _text, side, rect, size in numbers.values())
-    gap = min(autolayout.place_label(rect, side, size * scale, digits, obstacles, bounds, shrink=False)[1]
-              / (size * scale) for _text, side, rect, size in numbers.values())
+    opposite = {'top': 'bottom', 'bottom': 'top', 'left': 'right', 'right': 'left'}
+    by_side = {}
+    for _text, side, rect, _size in numbers.values():
+        by_side.setdefault(side, []).append(rect)
+
+    def fit(side, rect, size, shrink):
+        return autolayout.place_label(rect, side, size, digits, obstacles, bounds, shrink=shrink,
+                                      facing=by_side.get(opposite[side], ()))
+
+    scale = min(fit(side, rect, size, True)[0] / size for _text, side, rect, size in numbers.values())
+    gap = min(fit(side, rect, size * scale, False)[1] / (size * scale) for _text, side, rect, size in numbers.values())
     return scale, gap
 
 
