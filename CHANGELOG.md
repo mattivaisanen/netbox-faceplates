@@ -3,6 +3,7 @@
 ## Unreleased
 
 Changed:
+- LC ports look like LC: a small square opening with the latch on the left and a two-ring ferrule, in the proportions of a duplex LC (6.25 mm pitch). Ports stacked in one adapter share one body with a wall between them; when both are cabled, the duplex clip joins their latches. SC pairs share one body too.
 - Hover card: the cable is on the type line ("via cable #9") instead of its own rows.
 - Ports picked for a cable are filled orange instead of glowing; with ports picked, a free port's card offers "Connect N ports".
 - Component tabs show only the faceplate (no layout menu or list of unplaced ports). On the Interfaces tab of a virtual chassis member, every member's faceplate is shown, each with its name.
@@ -13,6 +14,7 @@ Changed:
 - Port number spacing is worked out from the room around each port instead of a fixed distance: it grows and shrinks with the font size and port spacing, keeps a number nearer its own port than the next one, and shrinks all numbers on a face alike when they don't fit. Middle rows of "Top row above, bottom row below" get room for their numbers above them.
 
 New:
+- Port numbers per port inside adapters: with ports per adapter set, the new **Number** setting picks one number per adapter (1-48) or one per port (1-96).
 - Layout templates: save any layout as a named template ("Save as template"), then apply it to a device type from its Faceplate tab ("Apply template"). Applying copies the template into the type's own layout; ports it doesn't place are listed. Templates have their own menu entry.
 - Port numbers "Top row above, bottom row below", for crowded two-row panels where numbers beside ports have no room.
 - Faceplate above the list on a device's Interfaces, Front ports, Rear ports, Console and Power tabs (setting `component_tab_faceplates`).

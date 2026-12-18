@@ -20,7 +20,15 @@ from django.utils.translation import gettext_lazy as _
 
 from netbox.models import NetBoxModel
 
-from .choices import FaceChoices, FlowChoices, LabelSideChoices, ModeChoices, NumberingChoices, PortKindChoices
+from .choices import (
+    FaceChoices,
+    FlowChoices,
+    LabelPerChoices,
+    LabelSideChoices,
+    ModeChoices,
+    NumberingChoices,
+    PortKindChoices,
+)
 
 
 def layout_image_path(instance, filename):
@@ -88,8 +96,12 @@ class FaceplateLayout(NetBoxModel):
     )
     label_side = models.CharField(
         verbose_name=_('side'), max_length=10, choices=LabelSideChoices, blank=True,
-        help_text=_('Auto layouts: write the numbers on this side. Ports are numbered one by one, or adapters '
-                    'once each when ports per adapter is set. Manual layouts set it per port in the editor.'),
+        help_text=_('Auto layouts: write the numbers on this side. Manual layouts set it per port in the editor.'),
+    )
+    label_per = models.CharField(
+        verbose_name=_('number'), max_length=10, choices=LabelPerChoices, default=LabelPerChoices.ADAPTER,
+        help_text=_('With ports per adapter set: one number per adapter (1-48 on 48 duplex adapters), or one per '
+                    'port (1-96), written above the top and below the bottom port of each adapter.'),
     )
     label_size = models.PositiveSmallIntegerField(
         verbose_name=_('size'), default=9, validators=[MinValueValidator(6), MaxValueValidator(40)],

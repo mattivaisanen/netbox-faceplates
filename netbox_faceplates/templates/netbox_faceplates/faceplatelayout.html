@@ -50,6 +50,9 @@
             <tr><th scope="row">{% trans "Group size" %}</th><td>{{ object.group_size|placeholder }}</td></tr>
             <tr><th scope="row">{% trans "Mirror lower jacks" %}</th><td>{% checkmark object.mirror_rows %}</td></tr>
             <tr><th scope="row">{% trans "Ports per adapter" %}</th><td>{{ object.adapter_ports|placeholder }}</td></tr>
+            {% if object.adapter_ports and object.adapter_ports > 1 and object.label_side %}
+              <tr><th scope="row">{% trans "Numbers" %}</th><td>{{ object.get_label_per_display }}</td></tr>
+            {% endif %}
             <tr><th scope="row">{% trans "Expected ports" %}</th><td>{{ object.expected_ports|placeholder }}</td></tr>
             <tr><th scope="row">{% trans "Numbering starts" %}</th><td>{{ object.get_numbering_start_display }}</td></tr>
           {% endif %}

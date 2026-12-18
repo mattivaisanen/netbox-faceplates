@@ -16,7 +16,7 @@ from .models import FaceplateLayout, PortPlacement
 # Everything a copy takes over, besides placements and the picture.
 COPIED_FIELDS = (
     'mode', 'rows', 'flow', 'group_size', 'adapter_ports', 'expected_ports', 'numbering_start', 'editor_blocks',
-    'mirror_rows', 'label_side', 'label_size', 'port_kinds', 'description',
+    'mirror_rows', 'label_side', 'label_per', 'label_size', 'port_kinds', 'description',
 )
 
 
