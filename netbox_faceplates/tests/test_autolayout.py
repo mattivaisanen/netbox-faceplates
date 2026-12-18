@@ -69,3 +69,10 @@ class AutoLayoutTest(SimpleTestCase):
         size, gap = place_label(port, 'left', 9, 2, [port, left_neighbour], bounds)
         free = port.x - (left_neighbour.x + left_neighbour.w)
         self.assertLess(gap, free - gap - size * 0.62 * 2)
+
+    def test_row_count_set_by_hand_wins(self):
+        # 96 single LC ports fit best on two rows, but a row count of 4 still gives 4 rows (1-4 in one column).
+        items = ports('frontport', 'lc-upc', [str(i) for i in range(1, 97)])
+        rects = auto_layout(items, Settings(rows=4))
+        self.assertEqual(len({round(r.y, 2) for r in rects}), 4)
+        self.assertTrue(all(r.x == rects[0].x for r in rects[:4]))
