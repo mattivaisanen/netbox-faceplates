@@ -14,7 +14,7 @@ from django.utils.translation import gettext as _
 
 from . import autolayout, ports
 from .choices import FaceChoices, ModeChoices, PortKindChoices
-from .connectors import FACE_WIDTH, SHAPES
+from .connectors import EAR_WIDTH, FACE_WIDTH, SHAPES
 from .models import FaceplateLayout
 
 
@@ -145,14 +145,18 @@ def _number_auto(result, items, rects, positions, blank_positions, layout):
         x1, y1 = min(r.x for r in box), min(r.y for r in box)
         x2, y2 = max(r.x + r.w for r in box), max(r.y + r.h for r in box)
         boxes.append((adapter, autolayout.Rect(x1, y1, x2 - x1, y2 - y1)))
-    # "Outside": the top row's numbers above it, the bottom row's below it (rows between: left).
+    # "Outside": the top row's numbers above it, the bottom row's below it. Rows
+    # between get theirs above or on the left, whichever has more room.
     top = min(round(r.y, 1) for _a, r in boxes)
     bottom = max(round(r.y, 1) for _a, r in boxes)
+    obstacles = [r for r in rects if r is not None] + list(result.blanks)
+    bounds = (EAR_WIDTH, 0, FACE_WIDTH - EAR_WIDTH, result.height)
     for adapter, rect in boxes:
-        side = layout.label_side
+        side, text = layout.label_side, str(adapter + 1)
         if side == 'outside':
-            side = 'top' if round(rect.y, 1) == top else 'bottom' if round(rect.y, 1) == bottom else 'left'
-        result.labels.append(Label(str(adapter + 1), side, rect, size))
+            side = 'top' if round(rect.y, 1) == top else 'bottom' if round(rect.y, 1) == bottom else max(
+                ('top', 'left'), key=lambda s: autolayout.place_label(rect, s, size, len(text), obstacles, bounds))
+        result.labels.append(Label(text, side, rect, size))
 
 
 def picture_of(layout, device_type, face):

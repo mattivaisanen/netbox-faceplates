@@ -1,7 +1,7 @@
 """Auto layout is a pure function: these run without any NetBox data."""
 from django.test import SimpleTestCase
 
-from netbox_faceplates.autolayout import Settings, auto_layout
+from netbox_faceplates.autolayout import Rect, Settings, auto_layout, place_label
 from netbox_faceplates.connectors import EAR_WIDTH, FACE_WIDTH
 from netbox_faceplates.ports import PortInfo
 
@@ -57,3 +57,15 @@ class AutoLayoutTest(SimpleTestCase):
         for rect in rects[3:]:
             self.assertGreaterEqual(rect.x, bay.x)
             self.assertLessEqual(rect.x + rect.w, bay.x + bay.w + 0.01)
+
+    def test_number_gap_scales_and_stays_with_its_port(self):
+        port, left_neighbour = Rect(100, 40, 22, 19), Rect(60, 40, 22, 19)
+        bounds = (44, 0, 956, 92)
+        # Plenty of room above: the gap grows with the font size, up to a limit.
+        _size, small = place_label(port, 'top', 6, 2, [port], bounds)
+        _size, large = place_label(port, 'top', 12, 2, [port], bounds)
+        self.assertAlmostEqual(large, 2 * small)
+        # On the left, the number sits nearer its own port than the neighbour's.
+        size, gap = place_label(port, 'left', 9, 2, [port, left_neighbour], bounds)
+        free = port.x - (left_neighbour.x + left_neighbour.w)
+        self.assertLess(gap, free - gap - size * 0.62 * 2)
