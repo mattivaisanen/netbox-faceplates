@@ -19,6 +19,7 @@ New:
 - Hover card of patch panel, console and power ports shows both ends of the cable path.
 
 Fixed:
+- Auto layout: a row count set by hand is always used, even when the ports then have to shrink to fit the panel height (96 single LC ports with Rows = 4 stayed on two rows).
 - Faceplate tab takes less room: one slim row with the side switch, a legend of only what this side shows (with counts), and layout actions in a small menu.
 - Hover card opens under the mouse pointer.
 - Port names from templates with `{vc_position}` are shown filled in, and virtual chassis members match their type's manual layout.

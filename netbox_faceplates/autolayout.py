@@ -187,14 +187,16 @@ def _options(shape, n, settings, max_height):
     """(unit, rows) arrangements for a block, in the order they are tried."""
     unit = _unit(shape, settings, n)
     count = math.ceil(n / unit.ports)
+    if settings.rows:
+        # A row count set by hand always wins, even if the block then has to
+        # shrink to fit the panel height. The setting counts rows of ports:
+        # an adapter of two ports is two of them.
+        rows = max(1, math.ceil(settings.rows / unit.ports))
+        return [(unit, min(rows, count))]
     max_rows = max(1, int((max_height + unit.gap_y) // (unit.height + unit.gap_y)))
     if unit.ports > 1:
         max_rows += 1  # one more row of adapters is often better than one very long row, even shrunk
-    options = [(unit, rows) for rows in range(1, min(max_rows, count) + 1)]
-    if settings.rows:
-        # The setting counts rows of ports: an adapter of two ports is two of them.
-        options = [o for o in options if o[1] * unit.ports == settings.rows] or options
-    return options
+    return [(unit, rows) for rows in range(1, min(max_rows, count) + 1)]
 
 
 def _blocks(items):
