@@ -23,6 +23,7 @@ New:
 - Hover card of patch panel, console and power ports shows both ends of the cable path.
 
 Fixed:
+- A layout keeps its picture when saving or deleting it fails and NetBox undoes the change. The picture file was deleted too early.
 - Auto layout: a row count set by hand is always used, even when the ports then have to shrink to fit the panel height (96 single LC ports with Rows = 4 stayed on two rows).
 - Faceplate tab takes less room: one slim row with the side switch, a legend of only what this side shows (with counts), and layout actions in a small menu.
 - Hover card opens under the mouse pointer.

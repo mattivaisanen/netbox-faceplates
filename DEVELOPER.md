@@ -28,7 +28,7 @@ How the plugin is put together, and why.
 | `assets/` | `faceplate.js` (side switch, hover cards), `editor.js` (manual editor), `faceplate.css`; served by `assets.py`. |
 | `strings.py` | Text the scripts show, translated by Django. |
 | `api/` | Layout CRUD and the `placements` action the editor saves through. |
-| `signals.py` | Deletes picture files with their layout. |
+| `signals.py` | Deletes picture files with their layout or when replaced, once the transaction commits. |
 | `management/commands/prepare_faceplates_uninstall.py` | Cleans NetBox rows that point at layouts before uninstalling. |
 
 ## Data model
