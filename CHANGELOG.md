@@ -40,11 +40,12 @@ Changed:
 - Faceplate tab takes less room: one slim row with the side switch, a legend of only what this side shows (with counts), and layout actions in a small menu.
 - Editor port list: long names end in an ellipsis (full name on hover), type on its own line.
 - Device page preview is a plain picture linking to the Faceplate tab.
-- Layout form: essentials first, only the settings of the chosen mode shown, rarely used options under Advanced.
+- Layout form: essentials first, only the settings of the chosen mode shown.
 - Manual layouts draw ports as connector outlines over the picture (filled with the plug colour when cabled); the editor shows the same outlines.
 - Editor: full width with the port list below; Bulk and Manual modes; port gap fields; placed ports re-form a block; clearer selection.
 - Auto layouts keep connectors of one shape on one grid (e.g. LC/APC and LC/UPC), with no gap between types.
 - Auto layouts spread ports across the full panel width.
+- Layout form: port numbers and rarely used options are behind headings that open on click, and template fields are hidden once a device type or device is chosen.
 
 Fixed:
 - The list of layouts no longer shows Import and Edit Selected buttons that led nowhere.
