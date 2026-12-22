@@ -26,6 +26,7 @@ How the plugin is put together, and why.
 | `render.py` | Draws a `Face` as SVG with svgwrite: connector shapes, plugs, strikes, bays, picture or plain plate. |
 | `pictures.py` | Upload size limit, and scaled-down copies of pictures for rack elevations. |
 | `layout_templates.py` | Copies a layout: save as template, apply a template, own layout for a device. |
+| `theme_colors.py` | Writes NetBox's colours into faceplates shown in rack elevations. |
 | `elevation.py` | Rack elevation patch (see below). |
 | `panels.py` | Front preview on the device page (see below). |
 | `template_content.py` | The faceplate above a device's component lists. |
@@ -48,6 +49,13 @@ How the plugin is put together, and why.
   `serialize_object()` adds them as `port_placements`. The key differs from the
   `placements` relation on purpose, so NetBox's `deserialize_object()` still
   reads the data.
+
+## Colours
+
+Pages and drawings use NetBox's `--tblr-*` variables, so they follow the theme;
+no colour is written in the plugin. Shades are made with `color-mix()`. A page's
+variables don't reach an SVG shown as an image, so `theme_colors.py` reads their
+values from NetBox's `netbox.css` and writes them into the file.
 
 ## Permissions
 

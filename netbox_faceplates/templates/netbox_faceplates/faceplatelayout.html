@@ -6,14 +6,14 @@
 {% block extra_controls %}
   {% if object.mode == 'manual' and perms.netbox_faceplates.change_faceplatelayout %}
     <a href="{% url 'plugins:netbox_faceplates:faceplatelayout_editor' pk=object.pk %}" class="btn btn-primary">
-      <i class="mdi mdi-vector-square-edit"></i> {% trans "Open editor" %}
+      <i class="mdi mdi-vector-square-edit"></i> {% trans "Open Editor" %}
     </a>
   {% endif %}
   {% if not object.is_template and perms.netbox_faceplates.add_faceplatelayout %}
     {# Copy this layout into a named template, to apply to other device types. #}
     <div class="dropdown">
       <button type="button" class="btn btn-outline-primary" data-bs-toggle="dropdown" data-bs-auto-close="outside" aria-expanded="false">
-        <i class="mdi mdi-content-save-outline"></i> {% trans "Save as template" %}
+        <i class="mdi mdi-content-save-outline"></i> {% trans "Save as Template" %}
       </button>
       <form method="post" action="{% url 'plugins:netbox_faceplates:save_as_template' pk=object.pk %}" class="dropdown-menu dropdown-menu-end p-3" style="min-width: 18rem">
         {% csrf_token %}

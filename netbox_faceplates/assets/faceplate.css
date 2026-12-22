@@ -14,35 +14,35 @@
 .nbf-face-wrap + .nbf-face-wrap .nbf-member { margin-top: .75rem; }
 .nbf-port:hover .nbf-fill, .nbf-port:focus-visible .nbf-fill, .nbf-port.nbf-active .nbf-fill {
   /* Hover: the connector's own opening (or outline) is traced in the theme colour. */
-  stroke: var(--tblr-primary, #1c64b8); stroke-width: 2.5px; vector-effect: non-scaling-stroke;
+  stroke: var(--tblr-primary); stroke-width: 2.5px; vector-effect: non-scaling-stroke;
 }
 
 .nbf-stage > .nbf-hovercard {
   position: absolute; margin: 0; z-index: 20; width: 320px; max-width: 90vw;
-  box-shadow: 0 8px 24px rgba(0, 0, 0, .18);
+  box-shadow: 0 8px 24px color-mix(in srgb, var(--tblr-black) 18%, transparent);
 }
 .nbf-hovercard .card-header { display: flex; align-items: center; gap: .5rem; padding: .5rem .75rem; }
 .nbf-hovercard .card-body { padding: .5rem .75rem .75rem; }
 .nbf-hovercard dl { display: grid; grid-template-columns: 96px 1fr; gap: .25rem .6rem; margin: 0 0 .6rem; font-size: .85rem; }
-.nbf-hovercard dt { color: var(--tblr-secondary, #566070); font-weight: normal; }
+.nbf-hovercard dt { color: var(--tblr-secondary); font-weight: normal; }
 .nbf-hovercard dd { margin: 0; overflow-wrap: anywhere; }
-.nbf-badge-connected { background: #5ee07a; color: #0d2b16; }
-.nbf-badge-planned { background: #f59f00; color: #1d273b; }
-.nbf-badge-free { background: var(--tblr-bg-surface-secondary, #eef1f4); color: var(--tblr-body-color, #1d273b); }
-.nbf-badge-disabled { background: #d63939; color: #fff; }
+.nbf-badge-connected { background: var(--tblr-green); color: var(--tblr-green-fg); }
+.nbf-badge-planned { background: var(--tblr-yellow); color: var(--tblr-dark); }
+.nbf-badge-free { background: var(--tblr-bg-surface-secondary); color: var(--tblr-body-color); }
+.nbf-badge-disabled { background: var(--tblr-red); color: var(--tblr-white); }
 
 /* Tab toolbar: side switch, legend with counts, layout menu. One slim row. */
 .nbf-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem 1rem; padding: .5rem .75rem; }
 .nbf-body { padding: 0 .75rem .75rem; }
-.nbf-legend { display: flex; flex-wrap: wrap; gap: .2rem .9rem; font-size: .75rem; color: var(--tblr-secondary, #566070); }
+.nbf-legend { display: flex; flex-wrap: wrap; gap: .2rem .9rem; font-size: .75rem; color: var(--tblr-secondary); }
 .nbf-legend span { display: inline-flex; align-items: center; gap: .3rem; }
 .nbf-legend strong { color: var(--tblr-body-color, inherit); font-weight: 600; }
 .nbf-swatch { display: inline-block; width: 11px; height: 9px; border-radius: 2px; border: 1px solid transparent; }
-.nbf-swatch-connected { background: #5ee07a; border-color: #1d6b35; }
-.nbf-swatch-planned { background: #f59f00; }
-.nbf-swatch-free { background: #08090b; border-color: #5b616b; }
+.nbf-swatch-connected { background: var(--tblr-green); border-color: color-mix(in srgb, var(--tblr-green) 55%, var(--tblr-black)); }
+.nbf-swatch-planned { background: var(--tblr-yellow); }
+.nbf-swatch-free { background: var(--tblr-black); border-color: var(--tblr-gray-600); }
 .nbf-swatch-disabled {
-  background: linear-gradient(to top right, transparent 40%, #ff4d4d 40%, #ff4d4d 60%, transparent 60%), #08090b;
+  background: linear-gradient(to top right, transparent 40%, var(--tblr-red) 40%, var(--tblr-red) 60%, transparent 60%), var(--tblr-black);
 }
 
 /* Layout editor */
@@ -57,27 +57,27 @@
 .nbf-port-name, .nbf-port-type { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .nbf-port-type { font-size: .75rem; }
 .nbf-editor-list .list-group-item[hidden] { display: none; }
-.nbf-editor-list .list-group-item.nbf-chosen { background: rgba(245, 159, 0, .25); font-weight: 600; }
-.nbf-editor-list .list-group-item.nbf-placed { color: var(--tblr-secondary, #566070); }
+.nbf-editor-list .list-group-item.nbf-chosen { background: color-mix(in srgb, var(--tblr-yellow) 25%, transparent); font-weight: 600; }
+.nbf-editor-list .list-group-item.nbf-placed { color: var(--tblr-secondary); }
 .nbf-editor-main { min-width: 0; }
 .nbf-canvas {
-  position: relative; width: 100%; background: #24282e center / 100% 100% no-repeat;
+  position: relative; width: 100%; background: var(--tblr-gray-800) center / 100% 100% no-repeat;
   user-select: none; touch-action: none; cursor: crosshair; border-radius: 2px;
 }
 .nbf-area {
-  position: absolute; box-sizing: border-box; background: rgba(76, 154, 240, .35);
-  border: 1.5px solid #6fb0f7; cursor: move;
+  position: absolute; box-sizing: border-box; background: color-mix(in srgb, var(--tblr-azure) 35%, transparent);
+  border: 1.5px solid var(--tblr-azure); cursor: move;
 }
 /* Ports show their connector outline; the box itself only shows when hovered or selected. */
 .nbf-area:not(.nbf-bay) { background: none; border: 1px solid transparent; }
-.nbf-area:not(.nbf-bay):hover { border-color: rgba(111, 176, 247, .9); }
+.nbf-area:not(.nbf-bay):hover { border-color: color-mix(in srgb, var(--tblr-azure) 90%, transparent); }
 .nbf-area > svg { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
-.nbf-area.nbf-bay { background: transparent; border-style: dashed; border-color: #9cc5f5; }
+.nbf-area.nbf-bay { background: transparent; border-style: dashed; border-color: var(--tblr-azure); }
 /* Selected ports stand out in amber, so a whole selected type is obvious. */
-.nbf-area.nbf-selected, .nbf-area.nbf-selected:not(.nbf-bay) { background: rgba(245, 159, 0, .45); border: 2px solid #ffd27a; }
+.nbf-area.nbf-selected, .nbf-area.nbf-selected:not(.nbf-bay) { background: color-mix(in srgb, var(--tblr-yellow) 45%, transparent); border: 2px solid var(--tblr-yellow); }
 .nbf-handle {
   position: absolute; right: -5px; bottom: -5px; width: 9px; height: 9px;
-  background: #fff; border: 1px solid var(--tblr-primary, #1c64b8); cursor: nwse-resize; z-index: 5;
+  background: var(--tblr-white); border: 1px solid var(--tblr-primary); cursor: nwse-resize; z-index: 5;
 }
 
 /* Frame around a multi-port selection; its right and bottom edges stretch the gaps. */
@@ -86,25 +86,25 @@
 .nbf-canvas-scroll.nbf-pan-ready, .nbf-canvas-scroll.nbf-pan-ready * { cursor: grab !important; }
 .nbf-frame {
   position: absolute; box-sizing: content-box; margin: -4px; padding: 3px;
-  border: 1px dashed #fff; pointer-events: none;
+  border: 1px dashed var(--tblr-white); pointer-events: none;
 }
-.nbf-frame.nbf-frame-block { border: 2px solid var(--tblr-warning, #f59f00); }
-.nbf-edge { position: absolute; pointer-events: auto; background: #fff; border: 1px solid var(--tblr-primary, #1c64b8); }
+.nbf-frame.nbf-frame-block { border: 2px solid var(--tblr-warning); }
+.nbf-edge { position: absolute; pointer-events: auto; background: var(--tblr-white); border: 1px solid var(--tblr-primary); }
 .nbf-edge-e { right: -7px; top: 50%; width: 12px; height: 30px; margin-top: -15px; cursor: ew-resize; }
 .nbf-edge-s { bottom: -7px; left: 50%; width: 30px; height: 12px; margin-left: -15px; cursor: ns-resize; }
-.nbf-marquee { position: absolute; border: 1px dashed #fff; background: rgba(255, 255, 255, .12); pointer-events: none; }
+.nbf-marquee { position: absolute; border: 1px dashed var(--tblr-white); background: color-mix(in srgb, var(--tblr-white) 12%, transparent); pointer-events: none; }
 
 /* Preview on the device page */
 .nbf-preview a { display: block; }
 .nbf-preview svg.nbf-face { display: block; width: 100%; height: auto; border-radius: 2px; }
 
 /* Port numbers in the editor, beside the area like on the tab */
-.nbf-num { position: absolute; font-size: 10px; font-weight: 600; color: #fff; text-shadow: 0 0 2px #000, 0 0 2px #000; white-space: nowrap; pointer-events: none; }
+.nbf-num { position: absolute; font-size: 10px; font-weight: 600; color: var(--tblr-white); text-shadow: 0 0 2px var(--tblr-black), 0 0 2px var(--tblr-black); white-space: nowrap; pointer-events: none; }
 .nbf-num-left { right: 100%; top: 50%; transform: translateY(-50%); margin-right: 2px; }
 .nbf-num-right { left: 100%; top: 50%; transform: translateY(-50%); margin-left: 2px; }
 .nbf-num-top { bottom: 100%; left: 50%; transform: translateX(-50%); }
 .nbf-num-bottom { top: 100%; left: 50%; transform: translateX(-50%); }
 
-/* Ports picked for one cable (Ctrl-click or Select multiple) */
+/* Ports picked for one cable (Ctrl-click or Select Multiple) */
 /* Picked for one cable end: the opening filled orange (deeper than the amber of a planned cable), as a plug fills it green. */
-.nbf-port.nbf-picked .nbf-fill { fill: #fd7e14 !important; fill-opacity: .9 !important; stroke: #a84a00; }
+.nbf-port.nbf-picked .nbf-fill { fill: var(--tblr-orange) !important; fill-opacity: .9 !important; stroke: color-mix(in srgb, var(--tblr-orange) 60%, var(--tblr-black)); }

@@ -99,7 +99,7 @@ Many device types share most of their front panel, e.g. a family of
 switches with the same 48 copper ports and a few different uplinks. Make
 the layout once and reuse it:
 
-1. Open a finished layout and choose **Save as template**, with a name
+1. Open a finished layout and choose **Save as Template**, with a name
    such as *48 copper + 4 SFP*. Its device type becomes the template's
    reference type, whose ports and picture the editor shows when you edit
    the template.
@@ -110,7 +110,7 @@ the layout once and reuse it:
    uplinks, are listed under the faceplate to place by hand.
 
 A template is not linked to the types it was applied to: changing it later
-only affects types it is applied to afterwards. **Faceplate templates** in
+only affects types it is applied to afterwards. **Faceplate Templates** in
 the Plugins menu lists them all.
 
 ## Manual layouts
@@ -128,7 +128,7 @@ A row of identical ports is placed as one block:
 1. Click one of the ports in Bulk mode, or pick its type under **Select**.
    Ctrl-click a port to leave it out, e.g. a management port.
 2. Set **Rows**, **Order** and **Group size** (e.g. 12), then
-   **Place as block**.
+   **Place as Block**.
 3. Drag the block until port 1 sits on the picture's port 1.
 4. Drag the frame's right edge until the last column lines up, and its
    bottom edge until the last row does. Only the spacing changes.
@@ -147,9 +147,9 @@ click or drag on the picture. Other tools:
   Delete removes it; Ctrl+Z undoes; Esc clears the selection.
 - The scroll wheel zooms around the pointer; drag with the middle button, or
   with Space held, to pan. **Fit** shows the whole picture again.
-- **Start from auto layout** fills every port from the auto layout, as a
+- **Start from Auto Layout** fills every port from the auto layout, as a
   starting point.
-- **Save layout** saves all areas at once.
+- **Save Layout** saves all areas at once.
 
 Blocks are saved with the layout: re-opening the editor and clicking a port
 of a block brings back its rows, order, groups and gaps. Other placed
@@ -188,6 +188,6 @@ device. NetBox's **Images and Labels** menu works as before.
 On a device's Faceplate tab, and above its component lists, the
 hover card of a free port has **Connect cable**, which opens NetBox's cable form with that port filled in. To
 connect several ports as one cable end (e.g. both fibres of a duplex pair),
-Ctrl-click them or switch on **Select multiple**, then **Connect N ports**.
+Ctrl-click them or switch on **Select Multiple**, then **Connect N ports**.
 Interfaces without a cable have no Trace button; front and rear ports keep
 it, as their path continues through the panel.

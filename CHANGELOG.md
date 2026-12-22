@@ -5,12 +5,12 @@
 New:
 - The change log of a layout shows its port positions.
 - Port numbers per port inside adapters: with ports per adapter set, the new **Number** setting picks one number per adapter (1-48) or one per port (1-96).
-- Layout templates: save any layout as a named template ("Save as template"), then apply it to a device type from its Faceplate tab ("Apply template"). Applying copies the template into the type's own layout; ports it doesn't place are listed. Templates have their own menu entry.
+- Layout templates: save any layout as a named template ("Save as Template"), then apply it to a device type from its Faceplate tab ("Apply template"). Applying copies the template into the type's own layout; ports it doesn't place are listed. Templates have their own menu entry.
 - Port numbers "Top row above, bottom row below", for crowded two-row panels where numbers beside ports have no room.
 - Faceplate above the list on a device's Interfaces, Front ports, Rear ports, Console and Power tabs (setting `component_tab_faceplates`).
 - Front faceplate preview on the device page, under Management, for devices that have a faceplate.
 - Hover card of patch panel, console and power ports shows both ends of the cable path.
-- Faceplate tab: Connect cable on free ports, and Ctrl-click / Select multiple to connect several ports as one cable end. No Trace on uncabled interfaces.
+- Faceplate tab: Connect cable on free ports, and Ctrl-click / Select Multiple to connect several ports as one cable end. No Trace on uncabled interfaces.
 - Optional port numbers beside ports (per auto layout, or per port in the editor): one number per port, or per adapter when ports per adapter is set; aligned, with room kept between rows where the panel has space (ports never shrink for it); adjustable size, in NetBox's font.
 - Stacked RJ45 jacks alternate latch up / latch down ("Mirror lower jacks", on by default), on the tab and in the editor.
 - Faceplate tab and editor: scroll-wheel zoom with panning; the view grows taller while zoomed.
@@ -20,8 +20,10 @@ New:
 - "Ports per adapter" auto layout setting: stacks consecutive ports as one adapter (e.g. 2 for duplex fibre), adapters filling columns top to bottom.
 
 Changed:
+- Faceplates, badges and the editor use NetBox's own theme colours.
+- "Start from Auto Layout" asks in a NetBox dialog before it replaces placements. Buttons and menu items are written in NetBox's style.
 - Faceplates check view permission on every port, module and virtual chassis member. Ports a user may not view are drawn as blank covers. Give users view permission on the port types (interfaces, front ports, ...) as well as on devices.
-- "Own layout for this device", "Save as template" and "Apply template" follow the object limits of the add permission.
+- "Own layout for this device", "Save as Template" and "Apply template" follow the object limits of the add permission.
 - REST API: saving placements as an object requires the `placements` key. `max_image_size_mb` applies to uploads through the API too.
 - A wrong plugin setting gives a warning when `manage.py` commands run, and its default is used.
 - Needs Python 3.12 or later, as NetBox 4.7 does.
@@ -45,6 +47,7 @@ Changed:
 - Auto layouts spread ports across the full panel width.
 
 Fixed:
+- The list of layouts no longer shows Import and Edit Selected buttons that led nowhere.
 - A layout keeps its picture when saving or deleting it fails and NetBox undoes the change. The picture file was deleted too early.
 - The Faceplate tab and component tabs are much faster on devices with many cabled ports: the number of database queries no longer grows with the ports.
 - Rack elevations load less: unchanged faceplates are not sent again, and uploaded pictures are scaled down.
