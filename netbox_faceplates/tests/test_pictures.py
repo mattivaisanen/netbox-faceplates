@@ -1,13 +1,16 @@
-"""Picture files are deleted only once the database change is final."""
+"""Picture files: deleted only once the database change is final, limited in size, scaled down for elevations."""
 import tempfile
 from io import BytesIO
 
+from django.core.exceptions import ValidationError
 from django.core.files.base import ContentFile
+from django.core.files.uploadedfile import SimpleUploadedFile
 from django.db import transaction
 from django.test import TestCase, override_settings
 from PIL import Image
 
 from netbox_faceplates.models import FaceplateLayout
+from netbox_faceplates.pictures import check_picture_size, small_data_url
 
 
 def picture(name):
@@ -52,3 +55,10 @@ class PictureCleanupTest(TestCase):
         with self.captureOnCommitCallbacks(execute=True):
             self.delete()
         self.assertFalse(self.storage.exists(new))
+
+    def test_size_limit_and_small_copy(self):
+        with self.assertRaises(ValidationError):
+            check_picture_size(SimpleUploadedFile('big.png', b'0' * (5 * 1024 * 1024 + 1)))
+        self.assertTrue(small_data_url(self.layout.image).startswith('data:image/webp;base64,'))
+        self.storage.delete(self.old)
+        self.assertIsNone(small_data_url(self.layout.image))

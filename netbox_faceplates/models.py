@@ -30,6 +30,9 @@ from .choices import (
     PortKindChoices,
 )
 
+# A placement's own values, for the change log and for copies.
+PLACEMENT_FIELDS = ('kind', 'name', 'x', 'y', 'width', 'height', 'label_side')
+
 
 def layout_image_path(instance, filename):
     return f'faceplates/{filename}'
@@ -38,7 +41,7 @@ def layout_image_path(instance, filename):
 class FaceplateLayout(NetBoxModel):
     # A layout belongs to a device type or to one device. A template belongs to
     # neither: it has a name instead, and is copied into a device type's own
-    # layout when applied (see templates.py). Exactly one of the three is set.
+    # layout when applied (see layout_templates.py). Exactly one of the three is set.
     name = models.CharField(
         verbose_name=_('template name'), max_length=100, blank=True,
         help_text=_('Templates only, e.g. "48 copper + 4 SFP". Applied by copying it to a device type.'),
@@ -116,6 +119,9 @@ class FaceplateLayout(NetBoxModel):
     # shows the same settings. Only the editor reads it; drawing uses placements.
     editor_blocks = models.JSONField(verbose_name=_('editor blocks'), default=list, blank=True, editable=False)
 
+    # Placements about to be saved with a new layout, whose log entry is written before they are.
+    placements_to_log = None
+
     class Meta:
         ordering = ('device_type', 'device', 'face')
         verbose_name = _('faceplate layout')
@@ -160,6 +166,22 @@ class FaceplateLayout(NetBoxModel):
         if self.device_id:
             return self.device.device_type
         return self.device_type or self.reference_type
+
+    def serialize_object(self, exclude=None):
+        """
+        Adds the port positions to the change log, so a bad save can be read
+        back. They are rows of their own and have no log entries themselves.
+        """
+        data = super().serialize_object(exclude=exclude)
+        if 'port_placements' not in (exclude or ()):
+            placements = self.placements_to_log
+            if placements is None:
+                placements = self.placements.all() if self.pk else ()
+            data['port_placements'] = [
+                {name: getattr(p, name) for name in PLACEMENT_FIELDS}
+                for p in sorted(placements, key=lambda p: (p.kind, p.name))
+            ]
+        return data
 
     def clean(self):
         super().clean()

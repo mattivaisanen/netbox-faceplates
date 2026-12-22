@@ -19,13 +19,11 @@ No text or group frames are drawn by default; the hover card carries the
 names. Port numbers can be switched on per layout (auto) or per port
 (manual), written on one side of each port.
 """
-import base64
-import mimetypes
 import re
 
 import svgwrite
 
-from . import autolayout
+from . import autolayout, pictures
 from . import connectors as c
 from .choices import PortKindChoices
 from .connectors import EAR_WIDTH, FACE_WIDTH, SHAPES, UNIT_HEIGHT
@@ -342,24 +340,11 @@ def _bay(dwg, item, rect):
     return group
 
 
-def _picture_href(picture, embed):
-    """URL of a layout picture, or a data: URL when the SVG must stand alone."""
-    if not embed:
-        return picture.url
-    try:
-        picture.open('rb')
-        data = picture.read()
-    finally:
-        picture.close()
-    mime = mimetypes.guess_type(picture.name)[0] or 'image/png'
-    return f'data:{mime};base64,{base64.b64encode(data).decode()}'
-
-
 def render(face, interactive=False, embed_picture=False):
     """
     The faceplate as an SVG string. interactive=True adds what the tab's
-    script needs (an index and focus per port); embed_picture=True puts a
-    manual layout's picture inside the SVG, needed when the SVG is shown as
+    script needs (an index and focus per port); embed_picture=True puts a small
+    copy of a manual layout's picture inside the SVG, needed when the SVG is shown as
     an image (rack elevations), where it can't load other files.
     """
     height = round(face.height, 2)
@@ -368,17 +353,16 @@ def render(face, interactive=False, embed_picture=False):
     dwg.attribs['class'] = 'nbf-face'
     dwg.attribs['preserveAspectRatio'] = 'none'
 
-    try:
-        href = _picture_href(face.picture, embed_picture) if face.picture else None
-    except (OSError, ValueError):
-        href = None  # a missing picture file draws the plain plate instead
+    href = None  # without a picture, or when its file is missing: the plain plate
+    if face.picture:
+        href = pictures.small_data_url(face.picture) if embed_picture else face.picture.url
     if href:
         dwg.add(dwg.image(href, insert=(0, 0), size=(FACE_WIDTH, height), preserveAspectRatio='none'))
     else:
         _plate(dwg, height)
-
-    for rect in face.blanks:
-        dwg.add(_blank(dwg, rect))
+        # A picture shows the hardware itself, so only the plain plate needs covers.
+        for rect in face.blanks:
+            dwg.add(_blank(dwg, rect))
     mirror = face.mirror_rows
     flipped = mirrored_ports(face.placed) if mirror else set()
     roles = adapter_roles(face.placed)

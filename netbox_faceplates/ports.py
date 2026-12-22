@@ -8,9 +8,14 @@ decommissioning cable) or free, plus whether an interface is disabled.
 Templates are always free. With details=True each port also carries what
 the hover card shows (far end, cable, speed, LAG, ...); rack elevations
 skip that, since nobody can hover over them.
+
+Ports the user may not view are returned too, marked hidden: the layout
+needs them to put every other port in its right place. layouts.build_face
+takes them out once the places are known, so they are never named.
 """
 from dataclasses import dataclass, field
 
+from django.db.models import prefetch_related_objects
 from django.urls import reverse
 from django.utils.translation import gettext as _
 
@@ -26,6 +31,7 @@ from dcim.models import (
     FrontPortTemplate,
     Interface,
     InterfaceTemplate,
+    Module,
     ModuleBay,
     ModuleBayTemplate,
     PowerOutlet,
@@ -35,9 +41,11 @@ from dcim.models import (
     RearPort,
     RearPortTemplate,
 )
+from dcim.utils import object_to_path_node
 
 from . import connectors
 from .choices import PortKindChoices
+from .links import Links, ref_of, ref_of_node
 
 # kind -> (device model, template model). Module bays are handled on their own.
 PORT_MODELS = {
@@ -63,6 +71,8 @@ class PortInfo:
     type_label: str = ''
     status: str = FREE
     disabled: bool = False
+    # The user may not view this port. Only its place on the face may be used.
+    hidden: bool = False
     # Name of the top-level module bay this port's module sits in, if any.
     bay: str = ''
     # Hover card content (details=True only).
@@ -138,22 +148,18 @@ def _speed(kbps):
     return f'{kbps} Kbps'
 
 
-def _link(obj, user):
-    """{'text', 'url'} for an object, or a 'restricted' text the user may not see."""
-    if obj is None:
-        return None
-    perm = f'{obj._meta.app_label}.view_{obj._meta.model_name}'
-    if user is not None and not user.has_perm(perm, obj):
-        return {'text': _('Restricted'), 'url': ''}
-    parent = getattr(obj, 'device', None) or getattr(obj, 'circuit', None) or getattr(obj, 'power_panel', None)
-    text = f'{parent} › {obj}' if parent else str(obj)
-    url = obj.get_absolute_url() if hasattr(obj, 'get_absolute_url') else ''
-    return {'text': text, 'url': url}
+def _hidden_test(queryset, user):
+    """A function telling whether the user may not view an object of this queryset. At most one query."""
+    allowed = queryset.restrict(user, 'view')
+    if allowed is queryset:  # NetBox returns the queryset itself when nothing is restricted
+        return lambda obj: False
+    visible = set(allowed.order_by().values_list('pk', flat=True))
+    return lambda obj: obj.pk not in visible
 
 
-def _this_port(obj, port):
+def _this_port(ref, port):
     """A plain entry when a path end is the port itself: nothing is cabled beyond it."""
-    if obj is port or (type(obj) is type(port) and obj.pk == port.pk):
+    if ref == ref_of(port):
         if isinstance(port, (FrontPort, RearPort)):
             return {'text': _('This port (nothing cabled beyond it)'), 'url': ''}
         return {'text': _('This port'), 'url': ''}
@@ -161,44 +167,79 @@ def _this_port(obj, port):
 
 
 def _path_end(steps, last):
-    """Terminations at the first or last step of a path, skipping cable steps."""
-    ordered = reversed(steps) if last else steps
-    for step in ordered:
-        objects = [obj for obj in step if obj is not None and not isinstance(obj, Cable)]
-        if objects:
-            return objects
+    """Terminations at the first or last step of CablePath.path, skipping cable steps."""
+    for step in reversed(steps) if last else steps:
+        refs = [ref for ref in map(ref_of_node, step) if ref[0] is not Cable]
+        if refs:
+            return refs
     return []
 
 
-def _both_ends(kind, port):
+def _paths_through(ports):
+    """{port pk: CablePath.path} for the ports (of one model) on a cable path, complete paths first. One query."""
+    nodes = {object_to_path_node(port): port.pk for port in ports}
+    result = {}
+    if nodes:
+        paths = CablePath.objects.filter(_nodes__overlap=list(nodes)).order_by('-is_complete', 'pk')
+        for path, path_nodes in paths.values_list('path', '_nodes'):
+            for node in path_nodes:
+                if node in nodes:
+                    result.setdefault(nodes[node], path)
+    return result
+
+
+def _peers(port):
+    return [ref_of(peer) for peer in port.link_peers or [] if peer is not None]
+
+
+def _far_end(interface):
+    """The far end of an interface: the end of its cable path where NetBox traces one, else the next hop."""
+    path = interface.path
+    if path is not None and path.is_complete:
+        return [(_('Far end'), [ref_of_node(node) for node in path.path[-1]])]
+    return [(_('Far end'), _peers(interface))]
+
+
+def _both_ends(kind, port, path):
     """
-    [(label, objects)] for the two ends of the cable path through a port.
+    [(label, refs)] for the two ends of the cable path through a port.
     Without a traced path (for example panel to panel with nothing beyond),
     the cables on both sides of a pass-through port.
     """
-    path = CablePath.objects.filter(_nodes__contains=port).order_by('-is_complete').first()
     if path is not None:
-        steps = path.path_objects
-        return [(_('End A'), _path_end(steps, last=False)), (_('End B'), _path_end(steps, last=True))]
+        return [(_('End A'), _path_end(path, last=False)), (_('End B'), _path_end(path, last=True))]
     if kind == PortKindChoices.FRONTPORT:
-        other = [m.rear_port for m in port.mappings.select_related('rear_port')]
-        return [(_('Front side'), port.link_peers), (_('Rear side'), [p for o in other for p in o.link_peers])]
+        return [(_('Front side'), _peers(port)),
+                (_('Rear side'), [ref for m in port.mappings.all() for ref in _peers(m.rear_port)])]
     if kind == PortKindChoices.REARPORT:
-        other = [m.front_port for m in port.mappings.select_related('front_port')]
-        return [(_('Rear side'), port.link_peers), (_('Front side'), [p for o in other for p in o.link_peers])]
-    return [(_('Far end'), port.link_peers)]
+        return [(_('Rear side'), _peers(port)),
+                (_('Front side'), [ref for m in port.mappings.all() for ref in _peers(m.front_port)])]
+    return [(_('Far end'), _peers(port))]
 
 
-def _cable_of(port, user):
+def _ends_of(kind, ports):
+    """{port pk: [(label, refs)]}: what each port's cable leads to. A few queries for any number of ports."""
+    if kind == PortKindChoices.INTERFACE:
+        return {port.pk: _far_end(port) for port in ports}
+    cabled = [port for port in ports if port.cable_id or getattr(port, 'mark_connected', False)]
+    paths = _paths_through(cabled)
+    other_side = {PortKindChoices.FRONTPORT: 'rear_port', PortKindChoices.REARPORT: 'front_port'}.get(kind)
+    if other_side:
+        without_path = [port for port in cabled if port.pk not in paths]
+        prefetch_related_objects(without_path, f'mappings__{other_side}__cable__terminations__termination')
+    return {port.pk: _both_ends(kind, port, paths.get(port.pk)) for port in cabled}
+
+
+def _cable_of(port, links):
     """The card's cable mention: the cable (its label or number, linked), or "marked as connected"."""
     if port.cable is not None:
-        return _link(port.cable, user)
+        return links.get(ref_of(port.cable))
     if getattr(port, 'mark_connected', False):
         return {'text': _('marked as connected'), 'url': ''}
     return None
 
 
-def _card_rows(kind, port, user):
+def _card_rows(kind, port, ends, links):
     """Label/value rows of a port's hover card. Empty values are left out."""
     rows = []
 
@@ -207,32 +248,43 @@ def _card_rows(kind, port, user):
             link = link or {}
             rows.append({'label': label, 'text': value or link.get('text', ''), 'url': link.get('url', '')})
 
-    def add_all(label, objects):
-        for i, obj in enumerate(objects):
-            add(label if i == 0 else '', link=_this_port(obj, port) or _link(obj, user))
-
-    if kind == PortKindChoices.INTERFACE:
-        # The far end: the end of the cable path where NetBox traces one, else the next hop.
-        add_all(_('Far end'), port.connected_endpoints or port.link_peers or [])
-    elif port.cable is not None or getattr(port, 'mark_connected', False):
-        # Patch panel, console and power ports: both ends of what runs through the port.
-        for label, objects in _both_ends(kind, port):
-            add_all(label, objects)
+    for label, refs in ends:
+        for i, ref in enumerate(refs):
+            add(label if i == 0 else '', link=_this_port(ref, port) or links.get(ref))
     if kind == PortKindChoices.INTERFACE:
         add(_('Speed'), _speed(port.speed))
         if port.lag_id:
-            add(_('LAG'), link=_link(port.lag, user))
+            add(_('LAG'), link=links.get((Interface, port.lag_id)))
         if not port.enabled:
             add(_('Enabled'), _('No'))
     if kind in (PortKindChoices.FRONTPORT, PortKindChoices.REARPORT):
         add(_('Positions'), str(port.positions) if port.positions and port.positions > 1 else '')
     if port.module_id:
-        add(_('Module'), link=_link(port.module, user))
+        add(_('Module'), link=links.get((Module, port.module_id)))
     add(_('Description'), port.description)
     return rows
 
 
-def device_ports(device, kinds, user=None, details=True):
+def _add_details(kind, pairs, user):
+    """Fill in the hover card content of (port, PortInfo) pairs, all of one kind."""
+    ends = _ends_of(kind, [port for port, _info in pairs])
+    links = Links(user)
+    for port, _info in pairs:
+        links.want(ref for _label, refs in ends.get(port.pk, ()) for ref in refs)
+        links.want([(Cable, port.cable_id)] if port.cable_id else [])
+        links.want([(Module, port.module_id)] if port.module_id else [])
+        links.want([(Interface, port.lag_id)] if getattr(port, 'lag_id', None) else [])
+    links.load()
+    for port, info in pairs:
+        model_name = port._meta.model_name
+        info.pk, info.model = port.pk, f'dcim.{model_name}'
+        info.url = port.get_absolute_url()
+        info.trace_url = reverse(f'dcim:{model_name}_trace', args=[port.pk])
+        info.rows = _card_rows(kind, port, ends.get(port.pk, ()), links)
+        info.cable = _cable_of(port, links)
+
+
+def device_ports(device, kinds, user, details=True):
     """PortInfo for each port of these kinds on the device, natural name order."""
     result = []
     for kind in kinds:
@@ -240,53 +292,57 @@ def device_ports(device, kinds, user=None, details=True):
             result.extend(_device_bays(device, user, details))
             continue
         model = PORT_MODELS[kind][0]
-        queryset = model.objects.filter(device=device).select_related(
-            'cable', 'module__module_bay__parent',
-        )
+        queryset = model.objects.filter(device=device)
+        is_hidden = _hidden_test(queryset, user)
+        queryset = queryset.select_related('cable', 'module__module_bay__parent')
         if kind == PortKindChoices.INTERFACE:
-            queryset = queryset.exclude(type__in=NONCONNECTABLE_IFACE_TYPES).select_related('lag')
+            queryset = queryset.exclude(type__in=NONCONNECTABLE_IFACE_TYPES)
             if hasattr(model, 'channel'):
                 queryset = queryset.filter(channel__isnull=True)
+            if details:
+                queryset = queryset.select_related('_path')
         if details:
             queryset = queryset.prefetch_related('cable__terminations__termination')
-            if hasattr(model, '_path'):
-                queryset = queryset.select_related('_path')
         layout_names = _layout_names(device, kind)
+        pairs = []
         for port in queryset:
             info = PortInfo(
                 kind=kind, name=port.name, key=layout_names.get(port.name, ''), type=port.type or '',
                 type_label=port.get_type_display() if port.type else '',
                 status=_cable_status(port),
                 disabled=kind == PortKindChoices.INTERFACE and not port.enabled,
+                hidden=is_hidden(port),
                 bay=_top_bay_name(port.module),
             )
-            if details:
-                info.pk, info.model = port.pk, f'dcim.{model._meta.model_name}'
-                info.url = port.get_absolute_url()
-                info.trace_url = reverse(f'dcim:{model._meta.model_name}_trace', args=[port.pk])
-                info.rows = _card_rows(kind, port, user)
-                info.cable = _cable_of(port, user)
+            pairs.append((port, info))
             result.append(info)
+        if details:
+            _add_details(kind, [(port, info) for port, info in pairs if not info.hidden], user)
     return result
 
 
 def _device_bays(device, user, details):
     """Top-level module bays: 'connected' when a module is installed."""
     result = []
-    bays = ModuleBay.objects.filter(device=device, parent__isnull=True).select_related('installed_module__module_type')
-    for bay in bays:
+    bays = ModuleBay.objects.filter(device=device, parent__isnull=True)
+    is_hidden = _hidden_test(bays, user)
+    is_hidden_module = _hidden_test(Module.objects.filter(device=device), user)
+    for bay in bays.select_related('installed_module__module_type'):
         module = getattr(bay, 'installed_module', None)
+        # An installed module the user may not view is shown, but not named.
+        shown = module if module and not is_hidden_module(module) else None
         info = PortInfo(
             kind=PortKindChoices.MODULEBAY, name=bay.name,
-            type_label=str(module.module_type) if module else _('Empty'),
+            type_label=str(shown.module_type) if shown else _('Restricted') if module else _('Empty'),
             status=CONNECTED if module else FREE,
             disabled=not bay.enabled,
+            hidden=is_hidden(bay),
         )
         if details:
             info.url = bay.get_absolute_url()
-            if module:
-                info.rows = [{'label': _('Module'), 'text': str(module.module_type),
-                              'url': module.get_absolute_url()}]
+            if shown:
+                info.rows = [{'label': _('Module'), 'text': str(shown.module_type),
+                              'url': shown.get_absolute_url()}]
         result.append(info)
     return result
 
@@ -314,16 +370,19 @@ def _layout_names(device, kind):
     return names
 
 
-def type_ports(device_type, kinds):
+def type_ports(device_type, kinds, user):
     """PortInfo for each port template of the device type, all free."""
     result = []
     for kind in kinds:
         if kind == PortKindChoices.MODULEBAY:
-            for bay in ModuleBayTemplate.objects.filter(device_type=device_type):
-                result.append(PortInfo(kind=kind, name=bay.name, type_label=_('Empty')))
+            bays = ModuleBayTemplate.objects.filter(device_type=device_type)
+            is_hidden = _hidden_test(bays, user)
+            for bay in bays:
+                result.append(PortInfo(kind=kind, name=bay.name, type_label=_('Empty'), hidden=is_hidden(bay)))
             continue
         model = PORT_MODELS[kind][1]
         queryset = model.objects.filter(device_type=device_type)
+        is_hidden = _hidden_test(queryset, user)
         if kind == PortKindChoices.INTERFACE:
             queryset = queryset.exclude(type__in=NONCONNECTABLE_IFACE_TYPES)
         for template in queryset:
@@ -331,5 +390,6 @@ def type_ports(device_type, kinds):
                 kind=kind, name=_template_name(template), type=template.type or '',
                 type_label=template.get_type_display() if template.type else '',
                 disabled=kind == PortKindChoices.INTERFACE and not getattr(template, 'enabled', True),
+                hidden=is_hidden(template),
             ))
     return result

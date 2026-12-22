@@ -67,6 +67,9 @@
       <div class="card">
         <h2 class="card-header">{% trans "Preview" %}</h2>
         <div class="card-body">
+          {% if restricted %}
+            <div class="text-muted">{% trans "You don't have permission to view this layout's device or device type." %}</div>
+          {% endif %}
           <div class="nbf-stage">{{ svg }}</div>
           {% if unplaced %}
             <div class="small text-muted mt-2">{% trans "Not placed" %}:

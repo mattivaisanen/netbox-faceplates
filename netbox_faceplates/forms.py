@@ -9,6 +9,7 @@ from utilities.forms.rendering import FieldSet
 
 from .choices import FaceChoices, ModeChoices, PortKindChoices
 from .models import FaceplateLayout
+from .pictures import check_picture_size
 
 
 class FaceplateLayoutForm(NetBoxModelForm):
@@ -52,14 +53,19 @@ class FaceplateLayoutForm(NetBoxModelForm):
         )
 
     def clean_image(self):
-        """Pictures are size-limited; Django's ImageField already refuses anything Pillow can't read (SVG too)."""
-        from . import NetBoxFaceplatesConfig
-
+        """Django's ImageField already refuses anything Pillow can't read (SVG too)."""
         image = self.cleaned_data.get('image')
-        limit = NetBoxFaceplatesConfig.settings('max_image_size_mb')
-        if image and hasattr(image, 'size') and image.size > limit * 1024 * 1024:
-            raise forms.ValidationError(_('The picture is larger than {limit} MB.').format(limit=limit))
+        check_picture_size(image)
         return image
+
+
+class ApplyTemplateForm(forms.Form):
+    """Checks the template picked on the "Apply template" page."""
+    template = forms.ModelChoiceField(queryset=FaceplateLayout.objects.none())
+
+    def __init__(self, *args, templates, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields['template'].queryset = templates
 
 
 class FaceplateLayoutFilterForm(NetBoxModelFilterSetForm):

@@ -49,16 +49,16 @@ class FaceplatePreviewPanel(Panel):
 
 def add_to_device_page():
     """Insert the preview under the Management panel of the device page. Idempotent."""
-    from dcim.ui.panels import DeviceManagementPanel
-    from dcim.views import DeviceView
-
     try:
+        from dcim.ui.panels import DeviceManagementPanel
+        from dcim.views import DeviceView
+
         column = DeviceView.layout.rows[0].columns[1]
         panels = list(column.panels)
         if any(isinstance(p, FaceplatePreviewPanel) for p in panels):
             return
         index = next(i for i, p in enumerate(panels) if isinstance(p, DeviceManagementPanel))
-    except (AttributeError, IndexError, StopIteration):
+    except (ImportError, AttributeError, IndexError, StopIteration):
         logger.warning('Device page layout not as expected; faceplate preview not added.')
         return
     panels.insert(index + 1, FaceplatePreviewPanel())

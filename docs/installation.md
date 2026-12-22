@@ -6,7 +6,7 @@
 
    ```bash
    source /opt/netbox/venv/bin/activate
-   pip install git+https://github.com/mattivaisanen/netbox-faceplates.git
+   pip install git+https://github.com/mattivaisanen/netbox-faceplates.git@v0.2.0
    ```
 
    To keep it across NetBox upgrades, add the same line to
@@ -34,15 +34,20 @@ files.
 | To | Needs |
 |---|---|
 | See a device's Faceplate tab and its faceplate in elevations | View permission on that device |
-| See a device type's Faceplate tab | View permission on that device type |
+| See its ports there | View permission on those ports: interfaces, front ports, rear ports, console and power ports, module bays |
+| See a device type's Faceplate tab | View permission on that device type, and on its port templates |
 | Create, change or delete layouts, use the editor | `netbox_faceplates` add, change, delete on *faceplate layout* |
 
-Far ends in the hover card that a user may not view show as *Restricted*.
+A port the user may not view is drawn as a blank cover without a name, so the
+other ports stay in their places. Far ends and modules the user may not view
+show as *Restricted*.
 
 ## Upgrading
 
+Use the version you want from the [changelog](../CHANGELOG.md):
+
 ```bash
-pip install --upgrade --force-reinstall --no-deps git+https://github.com/mattivaisanen/netbox-faceplates.git
+pip install --upgrade git+https://github.com/mattivaisanen/netbox-faceplates.git@v0.2.0
 cd /opt/netbox/netbox && python manage.py migrate
 sudo systemctl restart netbox netbox-rq
 ```
@@ -60,3 +65,17 @@ sudo systemctl restart netbox netbox-rq
 
 Uploaded layout pictures stay in `MEDIA_ROOT/faceplates/` until you delete
 that folder.
+
+## With netbox-change-approval
+
+Both plugins draw into rack elevations and work together in either `PLUGINS`
+order; pending changes still get their outline over the faceplate. Layouts are
+documentation, so leave them out of approval:
+
+```python
+PLUGINS_CONFIG = {
+    'netbox_change_approval': {
+        'exempt_models': ['netbox_faceplates.faceplatelayout'],
+    },
+}
+```

@@ -16,6 +16,7 @@ from . import autolayout, ports
 from .choices import FaceChoices, LabelPerChoices, ModeChoices, PortKindChoices
 from .connectors import EAR_WIDTH, FACE_WIDTH, SHAPES
 from .models import FaceplateLayout
+from .settings import get_setting
 
 
 @dataclass
@@ -31,7 +32,10 @@ class Face:
     placed: list = field(default_factory=list)
     # Ports of a manual layout that have no position yet.
     unplaced: list = field(default_factory=list)
-    # Rects of blank positions (auto layouts with "Expected ports").
+    # (kind, layout name) of ports the user may not view. Never shown; the editor
+    # needs them so that saving keeps their places.
+    hidden: set = field(default_factory=set)
+    # Rects of blank positions (auto layouts with "Expected ports") and of hidden ports.
     blanks: list = field(default_factory=list)
     # Port numbers of an auto layout (manual layouts set them per port).
     labels: list = field(default_factory=list)
@@ -49,10 +53,8 @@ class Label:
 
 
 def default_kinds(face):
-    from . import NetBoxFaceplatesConfig
-
     key = 'front_port_kinds' if face == FaceChoices.FRONT else 'rear_port_kinds'
-    return list(NetBoxFaceplatesConfig.settings(key))
+    return list(get_setting(key))
 
 
 def find_layout(face, device=None, device_type=None):
@@ -80,6 +82,8 @@ def build_face(face, device=None, device_type=None, layout=None, user=None, deta
     Everything needed to draw one face. Pass a device for live status, or
     only a device type for a preview from its templates (all ports free).
     `layout` skips the lookup (the layout editor previews a given layout).
+    Ports `user` may not view keep their place but are drawn as blank covers;
+    without a user, that is every port.
     """
     if layout is None:
         layout = find_layout(face, device=device, device_type=device_type)
@@ -89,7 +93,7 @@ def build_face(face, device=None, device_type=None, layout=None, user=None, deta
     if device is not None:
         items = ports.device_ports(device, kinds, user=user, details=details)
     else:
-        items = ports.type_ports(device_type, kinds)
+        items = ports.type_ports(device_type, kinds, user)
 
     result = Face(face=face, height=height, layout=layout, source=_describe(layout),
                   mirror_rows=layout.mirror_rows if layout is not None else True)
@@ -106,9 +110,23 @@ def build_face(face, device=None, device_type=None, layout=None, user=None, deta
         if layout is not None and layout.label_side:
             _number_auto(result, items, rects, positions, blank_positions, layout)
         result.placed = [(item, rect) for item, rect in zip(items, rects) if rect is not None]
+    _hide(result, items)
     # Bays first, so the ports of their modules are drawn on top of them.
     result.placed.sort(key=lambda pair: pair[0].kind != PortKindChoices.MODULEBAY)
     return result
+
+
+def _hide(result, items):
+    """Turn the ports the user may not view into blank covers, now that every port has its place."""
+    result.hidden = {(item.kind, item.layout_name) for item in items if item.hidden}
+    result.blanks += [rect for item, rect in result.placed if item.hidden]
+    result.placed = [(item, rect) for item, rect in result.placed if not item.hidden]
+    result.unplaced = [item for item in result.unplaced if not item.hidden]
+
+
+def has_hidden_port(block, hidden):
+    """Whether an editor block holds a hidden port (Face.hidden). The editor's keys are "kind:name"."""
+    return any(tuple(key.split(':', 1)) in hidden for key in block.get('keys', ()))
 
 
 def _number_auto(result, items, rects, positions, blank_positions, layout):
@@ -132,6 +150,9 @@ def _number_auto(result, items, rects, positions, blank_positions, layout):
     if not slots or not all(slots):
         slots = list(range(1, len(plain) + 1))
 
+    # Hidden ports get no number; an adapter does while one of its ports is shown.
+    hidden = {id(rects[i]) for i in plain if items[i].hidden}
+
     # Everything at a panel position: ports and blanks, grouped by adapter.
     spots = [(slot, rects[i]) for i, slot in zip(plain, slots)] + list(zip(blank_positions, result.blanks))
     adapters = {}
@@ -148,14 +169,20 @@ def _number_auto(result, items, rects, positions, blank_positions, layout):
             members.sort(key=lambda pair: pair[1].y)
             sides = autolayout.number_sides(layout.label_side, len(members), per_port=True)
             for (slot, rect), side in zip(members, sides):
+                if id(rect) in hidden:
+                    continue
                 result.labels.append(Label(str(slot), side if len(members) > 1 else 'top', rect, size))
         return
     adapters = {adapter: [rect for _slot, rect in members] for adapter, members in adapters.items()}
     boxes = []
     for adapter, box in sorted(adapters.items()):
+        if all(id(rect) in hidden for rect in box):
+            continue
         x1, y1 = min(r.x for r in box), min(r.y for r in box)
         x2, y2 = max(r.x + r.w for r in box), max(r.y + r.h for r in box)
         boxes.append((adapter, autolayout.Rect(x1, y1, x2 - x1, y2 - y1)))
+    if not boxes:
+        return
     # "Outside": the top row's numbers above it, the bottom row's below it. Rows
     # between get theirs above or on the left, whichever has more room.
     top = min(round(r.y, 1) for _a, r in boxes)
@@ -239,8 +266,6 @@ def faceplate_faces(devices):
     from dcim.constants import NONCONNECTABLE_IFACE_TYPES
     from dcim.models import ModuleBay
 
-    from . import NetBoxFaceplatesConfig
-
     devices = {d.pk: d for d in devices if d.pk is not None}
     if not devices:
         return set()
@@ -257,7 +282,7 @@ def faceplate_faces(devices):
         result.update((device.pk, face) for face in FaceChoices.values() if (device.device_type_id, face) in type_faces)
 
     # Roles turned on for auto faceplates: every face with ports on it.
-    roles = set(NetBoxFaceplatesConfig.settings('auto_device_roles') or ())
+    roles = set(get_setting('auto_device_roles'))
     auto = [pk for pk, d in devices.items() if d.role_id and d.role.slug in roles]
     if auto:
         for face in FaceChoices.values():

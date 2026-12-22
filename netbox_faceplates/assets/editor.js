@@ -840,6 +840,7 @@
       // Blocks whose ports are all still placed are kept with the layout.
       body: JSON.stringify({
         placements: body,
+        keep_hidden: true,  // ports this user may not view are not listed here, and keep their places
         mirror_rows: $('nbf-mirror').checked,
         blocks: savedBlocks.filter(function (b) { return b.keys.every(function (k) { return areas[k]; }); })
       })
