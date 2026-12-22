@@ -11,8 +11,8 @@ class NetBoxFaceplatesConfig(PluginConfig):
     name = 'netbox_faceplates'
     verbose_name = 'Faceplates'
     description = (
-        "Draw each device's front and rear faceplate with live port status, a trace button per port, "
-        'and the faceplate shown in rack elevations.'
+        'Show the front and rear faceplates of each device, with live port status and a trace button for '
+        'each port. Faceplates are also shown in rack elevations.'
     )
     version = '0.2.0'
     author = 'Matti'

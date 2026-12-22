@@ -29,7 +29,7 @@ def _is_size(value):
     return isinstance(value, (int, float)) and not isinstance(value, bool) and value > 0
 
 
-_PORT_KINDS = (_is_port_kinds, 'must be a list of port kinds: ' + ', '.join(PortKindChoices.values()))
+_PORT_KINDS = (_is_port_kinds, 'must be a list of port types: ' + ', '.join(PortKindChoices.values()))
 _BOOL = (_is_bool, 'must be True or False')
 
 # setting -> (test, what a right value looks like)
@@ -57,7 +57,7 @@ def get_setting(name):
 def check_settings(app_configs, **kwargs):
     """Runs with manage.py commands such as migrate. No database queries."""
     return [
-        Warning(f'{PLUGIN}: {name} {expected}. The default is used.', id=f'{PLUGIN}.W{number:03}')
+        Warning(f'{PLUGIN}: {name} {expected}. The default value is used.', id=f'{PLUGIN}.W{number:03}')
         for number, (name, (is_valid, expected)) in enumerate(RULES.items(), start=1)
         if not is_valid(get_plugin_config(PLUGIN, name))
     ]

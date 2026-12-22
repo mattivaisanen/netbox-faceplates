@@ -45,10 +45,10 @@ and cable actions as the Faceplate tab. Turn it off with
    tabs or in rack elevations.
 
 To turn a device type on, open its Faceplate tab and **Add layout** with
-mode *Auto*; the defaults are a good start.
+mode *Automatic*; the defaults are a good start.
 
 **Add layout** on either tab creates one. On a device whose type has a
-layout, **Own layout for this device** copies the type's layout to the
+layout, **This device has its own layout** copies the type's layout to the
 device, so it can be changed for that device alone.
 
 ## Auto layouts
@@ -59,7 +59,7 @@ order (`Port 2` before `Port 10`). Spare width is shared out between columns,
 so the ports use the whole panel. Settings:
 
 - **Rows**: rows of ports per block. Empty: as few as fit across the faceplate.
-- **Flow**: *vertical* puts port 2 under port 1; *horizontal* fills a row first.
+- **Port order**: *vertical* puts port 2 under port 1; *horizontal* fills a row first.
 - **Group size**: a gap after every N ports, like the blocks of 12 on many
   switches.
 - **Ports per adapter**: stacks this many consecutive ports as one adapter,
@@ -87,9 +87,9 @@ so the ports use the whole panel. Settings:
   On a full two-row panel, *Top row above, bottom row below* fits best. **Size** is the font size (default 9; a 1U face is 92
   high), and applies to manual layouts as well. Off by default. In the editor, **Numbers** sets it for the selected ports, and
   *Top row above, bottom row below* labels a two-row block in one go.
-- **Mirror lower jacks** (all layouts, on by default): RJ45 jacks stacked
+- **Turn lower ports upside down** (all layouts, on by default): RJ45 jacks stacked
   in a column alternate, latch up then latch down, as on most switches.
-- **Port kinds**: what this side shows. Empty: the plugin's defaults
+- **Port types**: what this side shows. Empty: the plugin's defaults
   (interfaces, front ports, console ports and module bays on the front;
   rear ports and power on the rear).
 
@@ -115,12 +115,12 @@ the Plugins menu lists them all.
 
 ## Manual layouts
 
-Set **Mode** to *Manual*. The picture is the device type's front or rear
+Set **Mode** to *Single*. The picture is the device type's front or rear
 image unless you upload another one (PNG, JPEG, GIF or WebP).
 
-The editor has two modes. In **Bulk** (the default) a click on a port, in
+The editor has two modes. In **By type** (the default) a click on a port, in
 the list or on the picture, selects every port of its type, so moving,
-stretching and gaps act on all of them. In **Manual** a click selects one
+stretching and gaps act on all of them. In **Single** a click selects one
 port.
 
 A row of identical ports is placed as one block:
@@ -146,8 +146,8 @@ click or drag on the picture. Other tools:
 - Drag a selection to move it; arrow keys nudge it (with Shift, further);
   Delete removes it; Ctrl+Z undoes; Esc clears the selection.
 - The scroll wheel zooms around the pointer; drag with the middle button, or
-  with Space held, to pan. **Fit** shows the whole picture again.
-- **Start from Auto Layout** fills every port from the auto layout, as a
+  with Space held, to pan. **Fit to Window** shows the whole picture again.
+- **Use Automatic Layout** fills every port from the auto layout, as a
   starting point.
 - **Save Layout** saves all areas at once.
 

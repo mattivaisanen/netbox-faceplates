@@ -18,7 +18,7 @@
       <form method="post" action="{% url 'plugins:netbox_faceplates:save_as_template' pk=object.pk %}" class="dropdown-menu dropdown-menu-end p-3" style="min-width: 18rem">
         {% csrf_token %}
         <label class="form-label" for="nbf-template-name">{% trans "Template name" %}</label>
-        <input type="text" class="form-control mb-2" id="nbf-template-name" name="name" maxlength="100" required placeholder="{% trans "e.g. 24 copper + 2 SFP" %}">
+        <input type="text" class="form-control mb-2" id="nbf-template-name" name="name" maxlength="100" required placeholder="{% trans "For example, 24 copper + 2 SFP" %}">
         <button type="submit" class="btn btn-primary w-100">{% trans "Save" %}</button>
       </form>
     </div>
@@ -46,9 +46,9 @@
             <tr><th scope="row">{% trans "Placed ports" %}</th><td>{{ placed_count }}</td></tr>
           {% else %}
             <tr><th scope="row">{% trans "Rows" %}</th><td>{{ object.rows|placeholder }}</td></tr>
-            <tr><th scope="row">{% trans "Flow" %}</th><td>{{ object.get_flow_display }}</td></tr>
+            <tr><th scope="row">{% trans "Port order" %}</th><td>{{ object.get_flow_display }}</td></tr>
             <tr><th scope="row">{% trans "Group size" %}</th><td>{{ object.group_size|placeholder }}</td></tr>
-            <tr><th scope="row">{% trans "Mirror lower jacks" %}</th><td>{% checkmark object.mirror_rows %}</td></tr>
+            <tr><th scope="row">{% trans "Turn lower ports upside down" %}</th><td>{% checkmark object.mirror_rows %}</td></tr>
             <tr><th scope="row">{% trans "Ports per adapter" %}</th><td>{{ object.adapter_ports|placeholder }}</td></tr>
             {% if object.adapter_ports and object.adapter_ports > 1 and object.label_side %}
               <tr><th scope="row">{% trans "Numbers" %}</th><td>{{ object.get_label_per_display }}</td></tr>
@@ -56,7 +56,7 @@
             <tr><th scope="row">{% trans "Expected ports" %}</th><td>{{ object.expected_ports|placeholder }}</td></tr>
             <tr><th scope="row">{% trans "Numbering starts" %}</th><td>{{ object.get_numbering_start_display }}</td></tr>
           {% endif %}
-          <tr><th scope="row">{% trans "Port kinds" %}</th><td>{{ object.port_kinds|join:", "|placeholder }}</td></tr>
+          <tr><th scope="row">{% trans "Port types" %}</th><td>{{ object.port_kinds|join:", "|placeholder }}</td></tr>
           <tr><th scope="row">{% trans "Description" %}</th><td>{{ object.description|placeholder }}</td></tr>
         </table>
       </div>
@@ -68,11 +68,11 @@
         <h2 class="card-header">{% trans "Preview" %}</h2>
         <div class="card-body">
           {% if restricted %}
-            <div class="text-muted">{% trans "You don't have permission to view this layout's device or device type." %}</div>
+            <div class="text-muted">{% trans "You do not have permission to view the device or device type of this layout." %}</div>
           {% endif %}
           <div class="nbf-stage">{{ svg }}</div>
           {% if unplaced %}
-            <div class="small text-muted mt-2">{% trans "Not placed" %}:
+            <div class="small text-muted mt-2">{% trans "Ports without a position" %}:
               {% for item in unplaced %}<span class="badge text-bg-secondary me-1">{{ item.name }}</span>{% endfor %}
             </div>
           {% endif %}

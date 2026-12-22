@@ -56,7 +56,7 @@ class ComponentTabFaceplate(PluginTemplateExtension):
             context['compact'] = True  # just the faceplate: no layout menu, no "not placed" list
             return self.render('netbox_faceplates/inc/component_faceplate.html', context)
         except Exception:  # a faceplate must never break NetBox's own tab
-            logger.exception('Faceplate on component tab failed for device %s', device.pk)
+            logger.exception('Could not show the faceplate on a component tab of device %s', device.pk)
             return ''
 
 

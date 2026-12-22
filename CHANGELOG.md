@@ -12,7 +12,7 @@ New:
 - Hover card of patch panel, console and power ports shows both ends of the cable path.
 - Faceplate tab: Connect cable on free ports, and Ctrl-click / Select Multiple to connect several ports as one cable end. No Trace on uncabled interfaces.
 - Optional port numbers beside ports (per auto layout, or per port in the editor): one number per port, or per adapter when ports per adapter is set; aligned, with room kept between rows where the panel has space (ports never shrink for it); adjustable size, in NetBox's font.
-- Stacked RJ45 jacks alternate latch up / latch down ("Mirror lower jacks", on by default), on the tab and in the editor.
+- Stacked RJ45 jacks alternate latch up / latch down ("Turn lower ports upside down", on by default), on the tab and in the editor.
 - Faceplate tab and editor: scroll-wheel zoom with panning; the view grows taller while zoomed.
 - Editor: block settings (rows, groups, gaps) are saved with the layout and come back when re-editing.
 - Editor: place ports as a block (select by type, rows, groups), stretch its spacing from the frame edges, adjustable group gap; box select, undo, zoom; ports of one type share one size in Bulk mode (Manual resizes only the selection).
@@ -21,9 +21,9 @@ New:
 
 Changed:
 - Faceplates, badges and the editor use NetBox's own theme colours.
-- "Start from Auto Layout" asks in a NetBox dialog before it replaces placements. Buttons and menu items are written in NetBox's style.
+- "Use Automatic Layout" asks in a NetBox dialog before it replaces placements. Buttons and menu items are written in NetBox's style.
 - Faceplates check view permission on every port, module and virtual chassis member. Ports a user may not view are drawn as blank covers. Give users view permission on the port types (interfaces, front ports, ...) as well as on devices.
-- "Own layout for this device", "Save as Template" and "Apply template" follow the object limits of the add permission.
+- "This device has its own layout", "Save as Template" and "Apply template" follow the object limits of the add permission.
 - REST API: saving placements as an object requires the `placements` key. `max_image_size_mb` applies to uploads through the API too.
 - A wrong plugin setting gives a warning when `manage.py` commands run, and its default is used.
 - Needs Python 3.12 or later, as NetBox 4.7 does.
@@ -46,6 +46,11 @@ Changed:
 - Auto layouts keep connectors of one shape on one grid (e.g. LC/APC and LC/UPC), with no gap between types.
 - Auto layouts spread ports across the full panel width.
 - Layout form: port numbers and rarely used options are behind headings that open on click, and template fields are hidden once a device type or device is chosen.
+- All texts are reviewed and use clear, standard English. *Port kinds* is now
+  *Port types*, *Flow* is *Port order*, and the layouts *Auto* and *Manual*
+  are *Automatic* and *Single*. Stored values, settings and API fields keep
+  their names; column headings in exports and label texts in the API follow
+  the new texts.
 
 Fixed:
 - The list of layouts no longer shows Import and Edit Selected buttons that led nowhere.

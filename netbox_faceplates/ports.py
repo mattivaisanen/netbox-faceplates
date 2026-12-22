@@ -161,7 +161,7 @@ def _this_port(ref, port):
     """A plain entry when a path end is the port itself: nothing is cabled beyond it."""
     if ref == ref_of(port):
         if isinstance(port, (FrontPort, RearPort)):
-            return {'text': _('This port (nothing cabled beyond it)'), 'url': ''}
+            return {'text': _('This port (no cable is connected to it)'), 'url': ''}
         return {'text': _('This port'), 'url': ''}
     return None
 
@@ -196,8 +196,8 @@ def _far_end(interface):
     """The far end of an interface: the end of its cable path where NetBox traces one, else the next hop."""
     path = interface.path
     if path is not None and path.is_complete:
-        return [(_('Far end'), [ref_of_node(node) for node in path.path[-1]])]
-    return [(_('Far end'), _peers(interface))]
+        return [(_('Other end'), [ref_of_node(node) for node in path.path[-1]])]
+    return [(_('Other end'), _peers(interface))]
 
 
 def _both_ends(kind, port, path):
@@ -214,7 +214,7 @@ def _both_ends(kind, port, path):
     if kind == PortKindChoices.REARPORT:
         return [(_('Rear side'), _peers(port)),
                 (_('Front side'), [ref for m in port.mappings.all() for ref in _peers(m.front_port)])]
-    return [(_('Far end'), _peers(port))]
+    return [(_('Other end'), _peers(port))]
 
 
 def _ends_of(kind, ports):

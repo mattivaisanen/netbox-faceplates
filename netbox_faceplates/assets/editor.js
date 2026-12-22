@@ -226,7 +226,7 @@
   // (or at the top left), with the size last used. If all of them are placed
   // already, the block keeps their current spacing.
   function placeBlock() {
-    if (selection.length < 2) { window.alert(t('Select two or more ports first, e.g. with Select type.')); return; }
+    if (selection.length < 2) { window.alert(t('Select at least two ports first, for example with "Select all of type".')); return; }
     snapshot();
     if (selection.every(function (k) { return areas[k]; })) {
       block = blockFromAreas();
@@ -365,7 +365,7 @@
       // Only offer an edge when there is spacing to change on that axis.
       var columns = distinct(placed.map(function (k) { return areas[k].x; })).length;
       var rowCount = distinct(placed.map(function (k) { return areas[k].y; })).length;
-      [['e', t('Drag to spread the columns'), columns > 1], ['s', t('Drag to spread the rows'), rowCount > 1]].forEach(function (edge) {
+      [['e', t('Drag to change the space between columns'), columns > 1], ['s', t('Drag to change the space between rows'), rowCount > 1]].forEach(function (edge) {
         if (!edge[2]) return;
         var h = document.createElement('span');
         h.className = 'nbf-edge nbf-edge-' + edge[0];
@@ -391,7 +391,7 @@
     if (document.activeElement !== $('nbf-label')) $('nbf-label').value = Object.keys(sides).length === 1 ? Object.keys(sides)[0] : '';
     $('nbf-label').disabled = !placed.length;
     var first = placed.length ? areas[placed[0]] : null;
-    $('nbf-sel-name').textContent = !selection.length ? t('Nothing selected') :
+    $('nbf-sel-name').textContent = !selection.length ? t('No ports selected') :
       (selection.length === 1 ? nameOf(selection[0]) : t('{count} ports', { count: selection.length }));
     var values = { x: b && b.x1, y: b && b.y1, w: first && first.w, h: first && first.h };
     ['x', 'y', 'w', 'h'].forEach(function (f) {
@@ -430,11 +430,11 @@
     var count = order.filter(function (k) { return areas[k]; }).length;
     $('nbf-count').textContent = t('{placed} of {total} placed', { placed: count, total: ports.length });
     var help;
-    if (active) help = t('Drag the block so port 1 sits on the picture, then drag the right and bottom edges until the last port lines up.');
+    if (active) help = t('Drag the block to put port 1 in the correct position on the picture. Then drag the right and bottom edges until the last port is in the correct position.');
     else if (selection.length === 1 && !areas[selection[0]]) help = t('Placing {name}: click or drag on the picture.', { name: nameOf(selection[0]) });
-    else if (selection.length > 1 && placed.length < selection.length) help = t('Place as Block lays the selected ports out together.');
+    else if (selection.length > 1 && placed.length < selection.length) help = t('Click "Place as Block" to place the selected ports together.');
     else if (count === ports.length) help = t('All ports are placed.');
-    else help = t('Select type picks all ports of one kind; or click a port in the list, then click on the picture.');
+    else help = t('To select all ports of one type, use "Select all of type". To place one port, click it in the list and then click its position on the picture.');
     $('nbf-help').textContent = help;
   }
 
@@ -849,7 +849,7 @@
 
   $('nbf-auto').addEventListener('click', function () {
     if (!Object.keys(areas).length) { startFromAuto(); return; }
-    askFirst(t('All placements are replaced with the auto layout.'), t('Replace Placements'), startFromAuto);
+    askFirst(t('The automatic layout replaces all current port positions.'), t('Replace Port Positions'), startFromAuto);
   });
 
   // ----- save -----
@@ -877,7 +877,7 @@
       dirty = false;
       window.location.href = data.done_url;
     }).catch(function (error) {
-      window.alert(t('Saving failed: {error}', { error: error.message }));
+      window.alert(t('The layout could not be saved: {error}', { error: error.message }));
     });
   });
 

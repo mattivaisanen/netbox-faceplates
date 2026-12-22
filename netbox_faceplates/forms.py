@@ -16,19 +16,19 @@ from .pictures import check_picture_size
 class FaceplateLayoutForm(FoldedFormMixin, NetBoxModelForm):
     device_type = DynamicModelChoiceField(
         queryset=DeviceType.objects.all(), required=False, label=_('Device type'),
-        help_text=_('Layout for every device of this type'),
+        help_text=_('This layout is used for all devices of this type'),
     )
     device = DynamicModelChoiceField(
         queryset=Device.objects.all(), required=False, label=_('Device'),
-        help_text=_("This device only, instead of its type's layout"),
+        help_text=_('This layout is used only for this device, instead of the layout of its device type'),
     )
     port_kinds = forms.MultipleChoiceField(
-        choices=PortKindChoices, required=False, label=_('Port kinds'),
-        help_text=_('What this face shows. None picked: the plugin defaults for the face.'),
+        choices=PortKindChoices, required=False, label=_('Port types'),
+        help_text=_('The types of ports on this face. Leave blank to use the default setting of the plugin.'),
     )
     reference_type = DynamicModelChoiceField(
         queryset=DeviceType.objects.all(), required=False, label=_('Reference device type'),
-        help_text=_("Templates only: whose ports and picture the editor shows"),
+        help_text=_('For templates only. The editor shows the ports and the picture of this device type'),
     )
 
     # Essentials first, then the settings of the chosen mode, then what is
@@ -40,12 +40,12 @@ class FaceplateLayoutForm(FoldedFormMixin, NetBoxModelForm):
         FieldSet('image', name=_('Manual layout')),
         FieldSet(
             'adapter_ports', 'expected_ports', 'rows', 'flow', 'group_size', 'numbering_start',
-            name=_('Auto layout'),
+            name=_('Automatic layout'),
         ),
         FoldedFieldSet(
             'label_side', 'label_per', 'label_size', 'port_kinds', 'mirror_rows', name=_('Port Numbers and Options'),
         ),
-        FoldedFieldSet('description', 'tags', name=_('More About the Layout')),
+        FoldedFieldSet('description', 'tags', name=_('Additional Information')),
     )
 
     class Meta:

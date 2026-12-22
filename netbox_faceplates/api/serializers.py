@@ -48,5 +48,5 @@ class PortPlacementSerializer(serializers.ModelSerializer):
         if not all(math.isfinite(data[name]) for name in ('x', 'y', 'width', 'height')):
             raise serializers.ValidationError('Positions and sizes must be numbers.')
         if data['x'] + data['width'] > 1.0001 or data['y'] + data['height'] > 1.0001:
-            raise serializers.ValidationError('The area must stay inside the face.')
+            raise serializers.ValidationError('The area must be inside the faceplate.')
         return data

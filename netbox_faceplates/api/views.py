@@ -42,7 +42,7 @@ class FaceplateLayoutViewSet(NetBoxModelViewSet):
             new = [PortPlacement(layout=layout, **p) for p in serializer.validated_data]
             keys = [(p.kind, p.name) for p in new]
             if len(keys) != len(set(keys)):
-                raise ValidationError('A port is placed twice.')
+                raise ValidationError('The same port is placed more than once.')
             if options.get('keep_hidden'):
                 hidden = _hidden_ports(layout, request.user)
                 new += [
@@ -89,9 +89,9 @@ def _valid_blocks(blocks):
             entry = {'keys': keys, 'order': str(block.get('order', 'vertical'))[:12]}
             numbers = {name: float(block.get(name) or 0) for name in BLOCK_NUMBERS}
             if not all(math.isfinite(number) for number in numbers.values()):
-                raise ValueError('not a finite number')
+                raise ValueError('must be a finite number')
             entry.update(numbers)
         except (AttributeError, KeyError, OverflowError, TypeError, ValueError):
-            raise ValidationError('A block is malformed.')
+            raise ValidationError('The format of a block is not valid.')
         clean.append(entry)
     return clean

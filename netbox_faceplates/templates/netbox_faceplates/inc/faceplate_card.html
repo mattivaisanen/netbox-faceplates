@@ -22,7 +22,7 @@
     {% if cable %}
       {# Pick several free ports (Ctrl-click, or this toggle) and connect them as one cable's A side. #}
       <div class="d-flex gap-2 align-items-center ms-auto">
-        <button type="button" class="btn btn-sm btn-ghost-secondary" id="nbf-pick-mode" aria-pressed="false" title="{% trans "Or Ctrl-click ports" %}">
+        <button type="button" class="btn btn-sm btn-ghost-secondary" id="nbf-pick-mode" aria-pressed="false" title="{% trans "You can also Ctrl-click the ports" %}">
           <i class="mdi mdi-checkbox-multiple-outline"></i> {% trans "Select Multiple" %}
         </button>
         <a class="btn btn-sm btn-primary d-none" id="nbf-connect-picked" href="#"><i class="mdi mdi-ethernet-cable"></i> <span></span></a>
@@ -43,12 +43,12 @@
               {% endif %}
               <li><a class="dropdown-item" href="{% url 'plugins:netbox_faceplates:faceplatelayout_edit' pk=f.layout.pk %}?return_url={{ request.path }}"><i class="mdi mdi-cog"></i> {% trans "Layout settings" %}</a></li>
             {% elif f.layout and not f.own_layout %}
-              <li><a class="dropdown-item" href="{% url 'dcim:devicetype_faceplate' pk=object.device_type.pk %}"><i class="mdi mdi-pencil"></i> {% trans "Edit type layout" %}</a></li>
+              <li><a class="dropdown-item" href="{% url 'dcim:devicetype_faceplate' pk=object.device_type.pk %}"><i class="mdi mdi-pencil"></i> {% trans "Edit device type layout" %}</a></li>
               {% if can_override %}
                 <li>
                   <form method="post" action="{% url 'plugins:netbox_faceplates:device_override' pk=object.pk face=f.face.face %}">
                     {% csrf_token %}
-                    <button type="submit" class="dropdown-item"><i class="mdi mdi-content-copy"></i> {% trans "Own layout for this device" %}</button>
+                    <button type="submit" class="dropdown-item"><i class="mdi mdi-content-copy"></i> {% trans "This device has its own layout" %}</button>
                   </form>
                 </li>
               {% endif %}
@@ -81,7 +81,7 @@
         </div>
         {% if f.unplaced and not compact %}
           <div class="small text-muted mt-1">
-            {% trans "Not placed in this layout" %}:
+            {% trans "Ports without a position in this layout" %}:
             {% for item in f.unplaced %}<span class="badge text-bg-secondary me-1">{{ item.name }}</span>{% endfor %}
           </div>
         {% endif %}

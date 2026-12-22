@@ -75,7 +75,8 @@ def patch_rack_elevation_svg():
         original_rear = RackElevationSVG.draw_device_rear
         RackElevationSVG._draw_device  # called below
     except (ImportError, AttributeError):
-        logger.warning('Rack elevation code not as expected; faceplates not added to rack elevations.')
+        logger.warning('This version of NetBox draws rack elevations differently, so faceplates are not '
+                       'shown in them.')
         return
 
     def draw_device_front(self, device, coords, size):
