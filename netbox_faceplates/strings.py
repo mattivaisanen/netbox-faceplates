@@ -35,9 +35,11 @@ TEXTS = (
     gettext_noop('{count} × {type} selected'),
     gettext_noop('{count} ports selected'),
     gettext_noop('Drag the block so port 1 sits on the picture, then drag the right and bottom edges until the last port lines up.'),
-    gettext_noop('Place as block lays the selected ports out together.'),
+    gettext_noop('Place as Block lays the selected ports out together.'),
     gettext_noop('Select type picks all ports of one kind; or click a port in the list, then click on the picture.'),
-    gettext_noop('Replace all placements with the auto layout?'),
+    gettext_noop('All placements are replaced with the auto layout.'),
+    gettext_noop('Replace Placements'),
+    gettext_noop('Cancel'),
     gettext_noop('Nothing selected'),
 )
 

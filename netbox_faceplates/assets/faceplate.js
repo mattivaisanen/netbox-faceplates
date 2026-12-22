@@ -149,7 +149,7 @@
     if (pin) pinned = port;
   }
 
-  // Picking several free ports (Ctrl-click, or "Select multiple") to connect them as one cable's A side,
+  // Picking several free ports (Ctrl-click, or "Select Multiple") to connect them as one cable's A side,
   // e.g. both fibres of a duplex pair. Picks must be of one kind (all front ports, all interfaces...).
   var picks = [];  // {port, card}
   var pickMode = false;

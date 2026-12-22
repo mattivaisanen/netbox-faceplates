@@ -8,7 +8,7 @@ from netbox.plugins import PluginMenuButton, PluginMenuItem
 # device type's Faceplate tab; these list them all, and the templates alone.
 layouts = PluginMenuItem(
     link='plugins:netbox_faceplates:faceplatelayout_list',
-    link_text=_('Faceplate layouts'),
+    link_text=_('Faceplate Layouts'),
     permissions=['netbox_faceplates.view_faceplatelayout'],
     buttons=(
         PluginMenuButton(
@@ -23,7 +23,7 @@ layouts = PluginMenuItem(
 # The same list, filtered to templates (layouts that belong to no device type).
 templates = PluginMenuItem(
     link='plugins:netbox_faceplates:faceplatelayout_list',
-    link_text=_('Faceplate templates'),
+    link_text=_('Faceplate Templates'),
     permissions=['netbox_faceplates.view_faceplatelayout'],
 )
 templates.url = format_lazy('{}?is_template=true', reverse_lazy('plugins:netbox_faceplates:faceplatelayout_list'))

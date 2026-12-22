@@ -5,6 +5,7 @@ from django.urls import reverse
 from dcim.models import Device, DeviceRole, DeviceType, FrontPortTemplate, Manufacturer, Rack, Site
 from utilities.testing import TestCase
 
+from netbox_faceplates import theme_colors
 from netbox_faceplates.layout_templates import apply_template, copy_layout
 from netbox_faceplates.models import FaceplateLayout, PortPlacement
 
@@ -36,6 +37,13 @@ class FaceplatePagesTest(TestCase):
         self.assertHttpStatus(response, 200)
         self.assertEqual(response['Content-Type'], 'image/svg+xml')
 
+        # An SVG shown as an image can't use the page's colours, so it carries NetBox's own.
+        svg = response.content.decode()
+        used = set(theme_colors.VARIABLE.findall(svg))
+        self.assertIn('gray-800', used)
+        for name in used:
+            self.assertRegex(svg, rf'--tblr-{name}: #[0-9a-f]+;')
+
         # Unchanged: the browser's copy is still good.
         again = self.client.get(svg_url, headers={'If-None-Match': response['ETag']})
         self.assertHttpStatus(again, 304)
@@ -44,6 +52,14 @@ class FaceplatePagesTest(TestCase):
         response = self.client.get(reverse('dcim-api:rack-elevation', args=[self.rack.pk]) + '?render=svg')
         self.assertHttpStatus(response, 200)
         self.assertIn(svg_url, response.content.decode())
+
+    def test_layout_list_has_only_buttons_that_lead_somewhere(self):
+        self.user.is_superuser = True
+        self.user.save()
+        response = self.client.get(reverse('plugins:netbox_faceplates:faceplatelayout_list'))
+        self.assertContains(response, reverse('plugins:netbox_faceplates:faceplatelayout_add'))
+        self.assertContains(response, reverse('plugins:netbox_faceplates:faceplatelayout_bulk_delete'))
+        self.assertNotContains(response, '="None"')
 
     def test_template_copied_into_device_type(self):
         self.add_permissions('netbox_faceplates.add_faceplatelayout')

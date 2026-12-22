@@ -7,7 +7,7 @@
  *
  * The usual flow for a switch or panel:
  *   1. "Select type" picks every port of one type (e.g. all 48 RJ45 ports).
- *   2. Choose rows, order and group size, then "Place as block": the ports are
+ *   2. Choose rows, order and group size, then "Place as Block": the ports are
  *      laid out as one grid, all selected, with a frame around them.
  *   3. Drag the block until port 1 sits on the picture's port 1.
  *   4. Drag the frame's right edge until the last column lines up, and its
@@ -432,7 +432,7 @@
     var help;
     if (active) help = t('Drag the block so port 1 sits on the picture, then drag the right and bottom edges until the last port lines up.');
     else if (selection.length === 1 && !areas[selection[0]]) help = t('Placing {name}: click or drag on the picture.', { name: nameOf(selection[0]) });
-    else if (selection.length > 1 && placed.length < selection.length) help = t('Place as block lays the selected ports out together.');
+    else if (selection.length > 1 && placed.length < selection.length) help = t('Place as Block lays the selected ports out together.');
     else if (count === ports.length) help = t('All ports are placed.');
     else help = t('Select type picks all ports of one kind; or click a port in the list, then click on the picture.');
     $('nbf-help').textContent = help;
@@ -815,13 +815,41 @@
   });
   scroller.addEventListener('pointerup', function () { panning = null; });
 
-  $('nbf-auto').addEventListener('click', function () {
-    if (Object.keys(areas).length && !window.confirm(t('Replace all placements with the auto layout?'))) return;
+  // A NetBox-style dialog that asks before `run`. Its button names the action (`label`).
+  // NetBox doesn't offer Bootstrap to scripts, so a hidden button with data attributes opens it.
+  function askFirst(question, label, run) {
+    var box = document.createElement('div');
+    box.className = 'modal fade';
+    box.id = 'nbf-ask';
+    box.tabIndex = -1;
+    box.innerHTML = '<div class="modal-dialog"><div class="modal-content"><div class="modal-header"><h5 class="modal-title"></h5></div>' +
+      '<div class="modal-body"></div><div class="modal-footer"><button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal"></button>' +
+      '<button type="button" class="btn btn-danger" data-bs-dismiss="modal"></button></div></div></div>' +
+      '<button type="button" hidden data-bs-toggle="modal" data-bs-target="#nbf-ask"></button>';
+    box.querySelector('.modal-title').textContent = label;
+    box.querySelector('.modal-body').textContent = question;
+    box.querySelector('.btn-outline-secondary').textContent = t('Cancel');
+    box.querySelector('.btn-danger').textContent = label;
+    box.querySelector('.btn-danger').addEventListener('click', run);
+    box.addEventListener('hidden.bs.modal', function () { box.remove(); });
+    document.body.appendChild(box);
+    var opener = box.lastElementChild;
+    document.body.appendChild(opener);
+    opener.click();
+    opener.remove();
+  }
+
+  function startFromAuto() {
     snapshot();
     areas = {};
     block = null;
     ports.forEach(function (p) { if (p.auto) areas[key(p)] = Object.assign({}, p.auto); });
     changed();
+  }
+
+  $('nbf-auto').addEventListener('click', function () {
+    if (!Object.keys(areas).length) { startFromAuto(); return; }
+    askFirst(t('All placements are replaced with the auto layout.'), t('Replace Placements'), startFromAuto);
   });
 
   // ----- save -----

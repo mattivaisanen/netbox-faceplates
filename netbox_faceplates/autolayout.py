@@ -1,7 +1,7 @@
 """
 Auto layout: where each port goes on a faceplate, worked out from the ports
 alone. A pure function with no database access, so it is cheap to test and
-the layout editor can reuse it ("Start from auto layout").
+the layout editor can reuse it ("Start from Auto Layout").
 
 How it places ports:
 

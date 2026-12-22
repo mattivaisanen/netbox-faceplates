@@ -13,14 +13,14 @@
         <span class="badge bg-warning text-warning-fg" id="nbf-selection" hidden></span>
         <div class="card-actions d-flex flex-wrap gap-2 align-items-center">
           <button type="button" class="btn btn-sm" id="nbf-undo" title="Ctrl+Z"><i class="mdi mdi-undo"></i> {% trans "Undo" %}</button>
-          <button type="button" class="btn btn-sm" id="nbf-auto"><i class="mdi mdi-auto-fix"></i> {% trans "Start from auto layout" %}</button>
+          <button type="button" class="btn btn-sm" id="nbf-auto"><i class="mdi mdi-auto-fix"></i> {% trans "Start from Auto Layout" %}</button>
           <button type="button" class="btn btn-sm" id="nbf-remove"><i class="mdi mdi-close"></i> {% trans "Remove" %}</button>
           <a href="{{ object.get_absolute_url }}" class="btn btn-sm">{% trans "Cancel" %}</a>
-          <button type="button" class="btn btn-sm btn-primary" id="nbf-save"><i class="mdi mdi-content-save"></i> {% trans "Save layout" %}</button>
+          <button type="button" class="btn btn-sm btn-primary" id="nbf-save"><i class="mdi mdi-content-save"></i> {% trans "Save Layout" %}</button>
         </div>
       </div>
       <div class="card-body border-bottom py-2 d-flex flex-wrap gap-3 align-items-end small">
-        {# Block settings: used by Place as block and applied live to the block being shaped. #}
+        {# Block settings: used by Place as Block and applied live to the block being shaped. #}
         <div>
           <div class="text-muted">{% trans "Mode" %}</div>
           <div class="btn-group btn-group-sm" role="group" aria-label="{% trans "Edit mode" %}">
@@ -73,7 +73,7 @@
           <input class="form-check-input" type="checkbox" id="nbf-mirror" checked>
           <span class="form-check-label">{% trans "Mirror lower jacks" %}</span>
         </label>
-        <button type="button" class="btn btn-sm" id="nbf-place"><i class="mdi mdi-view-grid-plus-outline"></i> {% trans "Place as block" %}</button>
+        <button type="button" class="btn btn-sm" id="nbf-place"><i class="mdi mdi-view-grid-plus-outline"></i> {% trans "Place as Block" %}</button>
         <div class="ms-auto text-end">
           <div class="text-muted">{% trans "Zoom" %} <span id="nbf-zoom-level">100%</span></div>
           <button type="button" class="btn btn-sm" id="nbf-zoom-reset" title="{% trans "Scroll to zoom; drag with the middle button or Space held to pan" %}">

@@ -15,11 +15,12 @@ from django.utils.translation import gettext_lazy
 from django.views.generic import View
 
 from dcim.models import Device, DeviceType
+from netbox.object_actions import AddObject, BulkDelete, BulkExport
 from netbox.views import generic
 from utilities.exceptions import PermissionsViolation
 from utilities.views import ConditionalLoginRequiredMixin, ViewTab, register_model_view
 
-from . import autolayout, connectors, filtersets, forms, layout_templates, layouts, render, tables
+from . import autolayout, connectors, filtersets, forms, layout_templates, layouts, render, tables, theme_colors
 from .choices import FaceChoices, ModeChoices, PortKindChoices
 from .connectors import FACE_WIDTH
 from .models import FaceplateLayout
@@ -195,7 +196,8 @@ class FaceplateSVGView(ConditionalLoginRequiredMixin, View):
             raise Http404()
         device = get_object_or_404(Device.objects.restrict(request.user, 'view').select_related('device_type'), pk=pk)
         drawing = layouts.build_face(face, device=device, user=request.user, details=False)
-        response = HttpResponse(render.render(drawing, embed_picture=True), content_type='image/svg+xml')
+        svg = theme_colors.embed(render.render(drawing, embed_picture=True))
+        response = HttpResponse(svg, content_type='image/svg+xml')
         # Port status changes with every cable, so browsers must ask again each
         # time. The tag is made from the drawing itself: an unchanged faceplate
         # is answered with an empty "not modified".
@@ -300,6 +302,8 @@ class FaceplateLayoutListView(generic.ObjectListView):
     filterset = filtersets.FaceplateLayoutFilterSet
     filterset_form = forms.FaceplateLayoutFilterForm
     table = tables.FaceplateLayoutTable
+    # Layouts have no bulk import or bulk edit page, so those buttons are left out.
+    actions = (AddObject, BulkExport, BulkDelete)
 
 
 @register_model_view(FaceplateLayout)

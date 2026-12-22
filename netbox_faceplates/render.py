@@ -29,27 +29,25 @@ from .choices import PortKindChoices
 from .connectors import EAR_WIDTH, FACE_WIDTH, SHAPES, UNIT_HEIGHT
 from .ports import CONNECTED, PLANNED, PortInfo
 
-METAL = '#24282e'
-EAR = '#1d2024'
-EAR_HOLE = '#e4e7eb'
-JACK_BODY = '#5b616b'
-CAGE_BODY = '#8a919b'
-EMPTY_FERRULE = '#f1f2f4'
-BAY_WITH_MODULE = '#3a3f47'
-BAY_EMPTY = '#1f2227'
-OUTLINE_FREE = '#f1f3f5'  # outline of a free port over a picture
-OUTLINE_HALO = '#000'
-LABEL_TEXT = '#e9ecef'  # port numbers (optional)
+METAL = 'var(--tblr-gray-800)'
+EAR = 'var(--tblr-gray-900)'
+EAR_HOLE = 'var(--tblr-gray-200)'
+JACK_BODY = 'var(--tblr-gray-600)'
+CAGE_BODY = 'var(--tblr-gray-400)'
+EMPTY_FERRULE = 'var(--tblr-gray-100)'
+BAY_WITH_MODULE = 'var(--tblr-gray-700)'
+BAY_EMPTY = 'var(--tblr-gray-900)'
+OUTLINE_FREE = 'var(--tblr-gray-100)'  # outline of a free port over a picture
+OUTLINE_HALO = 'var(--tblr-black)'
+LABEL_TEXT = 'var(--tblr-gray-200)'  # port numbers (optional)
 LABEL_SIZE = 9
 LABEL_FONT = 'Inter, system-ui, sans-serif'  # NetBox's own UI font, when the page has it loaded
-BLANK_COVER = '#353a42'  # blanking cover where the hardware has room for a port NetBox doesn't list
+BLANK_COVER = 'var(--tblr-gray-700)'  # blanking cover where the hardware has room for a port NetBox doesn't list
 
 
 def _darker(colour, factor=0.65):
-    """A darker shade of a #rrggbb colour (adapter side tabs)."""
-    value = colour.lstrip('#')
-    r, g, b = (int(value[i:i + 2], 16) for i in (0, 2, 4))
-    return '#{:02x}{:02x}{:02x}'.format(*(int(v * factor) for v in (r, g, b)))
+    """A darker shade of a colour (adapter side tabs)."""
+    return f'color-mix(in srgb, {colour} {factor:.0%}, var(--tblr-black))'
 
 
 def _plug(status):
@@ -102,7 +100,7 @@ def _outline(dwg, box, item, key, w, h, notch_up):
     line = edge or (item.body if key in ('lc', 'sc', 'mpo') else OUTLINE_FREE)
     thin = {'vector-effect': 'non-scaling-stroke', 'stroke-linejoin': 'round'}
     box.add(dwg.path(d=d, fill='none', stroke=OUTLINE_HALO, stroke_width=3.5, stroke_opacity=0.6, **thin))
-    shape = dwg.path(d=d, fill=plug or '#000', stroke=line, stroke_width=1.6, class_='nbf-fill', **thin)
+    shape = dwg.path(d=d, fill=plug or 'var(--tblr-black)', stroke=line, stroke_width=1.6, class_='nbf-fill', **thin)
     shape['fill-opacity'] = 0.85 if plug else 0  # transparent but still hoverable
     box.add(shape)
 
@@ -217,15 +215,15 @@ def _connector(dwg, item, rect, outline=False, notch_up=True, role=None):
         box.add(dwg.rect((8, 7), (44, 10), fill=plug or EMPTY_FERRULE, class_='nbf-fill',
                          **({'stroke': edge} if plug else {})))
         if not plug:
-            box.add(dwg.rect((14, 11), (32, 2), fill='#0b0c0e'))
+            box.add(dwg.rect((14, 11), (32, 2), fill='var(--tblr-black)'))
     elif key in ('inlet', 'outlet'):
-        box.add(dwg.rect((0, 0), (w, h), rx=3, fill='#1b1d21'))
-        box.add(dwg.path(d='M12 8h32l6 7v21h-44v-21z', fill=plug or ('#3a3f47' if key == 'inlet' else '#0b0c0e'),
-                         class_='nbf-fill',
+        box.add(dwg.rect((0, 0), (w, h), rx=3, fill='var(--tblr-gray-900)'))
+        socket = 'var(--tblr-gray-700)' if key == 'inlet' else c.OPENING
+        box.add(dwg.path(d='M12 8h32l6 7v21h-44v-21z', fill=plug or socket, class_='nbf-fill',
                          **({'stroke': edge} if plug else {})))
         if not plug:
             # Pins on an inlet (C14), slots on an outlet (C13).
-            colour = '#c9b27a' if key == 'inlet' else '#3a3f47'
+            colour = 'var(--tblr-gray-400)' if key == 'inlet' else 'var(--tblr-gray-700)'
             for x in (18, 26, 34):
                 box.add(dwg.rect((x, 19), (4, 10), fill=colour))
     else:
@@ -293,7 +291,7 @@ def _lc(dwg, box, item, role):
         box.add(dwg.circle(centre, 1.1, fill=edge))
     else:
         box.add(dwg.circle(centre, 2.6, fill=EMPTY_FERRULE))
-        box.add(dwg.circle(centre, 1.1, fill='#9aa0a8'))
+        box.add(dwg.circle(centre, 1.1, fill='var(--tblr-gray-400)'))
 
 
 def _sc(dwg, box, item, role):
@@ -326,17 +324,17 @@ def _sc(dwg, box, item, role):
         box.add(dwg.circle(centre, 1.5, fill=edge))
     else:
         box.add(dwg.circle(centre, 3.6, fill=EMPTY_FERRULE))
-        box.add(dwg.circle(centre, 1.5, fill='#9aa0a8'))
+        box.add(dwg.circle(centre, 1.5, fill='var(--tblr-gray-400)'))
 
 
 def _bay(dwg, item, rect):
     """A module bay: a plate, lighter when a module is installed. Its ports are drawn on top."""
     group = dwg.g()
     group.add(dwg.rect((rect.x, rect.y), (rect.w, rect.h), rx=3,
-                      fill=BAY_WITH_MODULE if item.status == CONNECTED else BAY_EMPTY, stroke='#000',
+                      fill=BAY_WITH_MODULE if item.status == CONNECTED else BAY_EMPTY, stroke='var(--tblr-black)',
                       stroke_width=0.5))
     for x in (rect.x + 5, rect.x + rect.w - 5):
-        group.add(dwg.circle((x, rect.y + rect.h / 2), min(2.5, rect.h / 8), fill='#8a919b'))
+        group.add(dwg.circle((x, rect.y + rect.h / 2), min(2.5, rect.h / 8), fill='var(--tblr-gray-400)'))
     return group
 
 

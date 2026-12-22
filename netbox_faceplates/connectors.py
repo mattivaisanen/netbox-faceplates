@@ -15,17 +15,17 @@ UNIT_HEIGHT = 92
 EAR_WIDTH = 44
 
 # Status colours, shared by every shape (see render.py).
-PLUG_CONNECTED = '#5ee07a'
-PLUG_CONNECTED_EDGE = '#1d6b35'
-PLUG_PLANNED = '#f59f00'
-PLUG_PLANNED_EDGE = '#8a5a00'
-OPENING = '#08090b'
-DISABLED_STRIKE = '#ff4d4d'
+PLUG_CONNECTED = 'var(--tblr-green)'
+PLUG_CONNECTED_EDGE = 'color-mix(in srgb, var(--tblr-green) 45%, var(--tblr-black))'
+PLUG_PLANNED = 'var(--tblr-yellow)'
+PLUG_PLANNED_EDGE = 'color-mix(in srgb, var(--tblr-yellow) 55%, var(--tblr-black))'
+OPENING = 'var(--tblr-black)'
+DISABLED_STRIKE = 'var(--tblr-red)'
 
 # Fibre adapter body colours by polish: APC green, UPC blue, anything else grey.
-APC = '#1f9d55'
-UPC = '#2557b8'
-OTHER = '#7d8590'
+APC = 'color-mix(in srgb, var(--tblr-green) 75%, var(--tblr-black))'
+UPC = 'var(--tblr-blue)'
+OTHER = 'var(--tblr-gray-500)'
 
 
 @dataclass(frozen=True)
