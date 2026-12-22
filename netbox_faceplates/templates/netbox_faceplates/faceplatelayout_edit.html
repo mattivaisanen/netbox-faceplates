@@ -1,6 +1,17 @@
 {% extends 'generic/object_edit.html' %}
 {% load netbox_faceplates %}
 
+{% block form %}
+  {% include 'netbox_faceplates/inc/folded_form.html' %}
+  <script>
+    // A closed section hides the browser's message about a wrong value in it, so open it.
+    document.addEventListener('invalid', function (event) {
+      var fold = event.target.closest('details');
+      if (fold) fold.open = true;
+    }, true);
+  </script>
+{% endblock form %}
+
 {% block content %}
   {{ block.super }}
   <script src="{% faceplate_asset 'layout_form.js' %}"></script>

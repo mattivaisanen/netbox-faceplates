@@ -8,11 +8,12 @@ from utilities.forms.fields import DynamicModelChoiceField, DynamicModelMultiple
 from utilities.forms.rendering import FieldSet
 
 from .choices import FaceChoices, ModeChoices, PortKindChoices
+from .form_sections import FoldedFieldSet, FoldedFormMixin
 from .models import FaceplateLayout
 from .pictures import check_picture_size
 
 
-class FaceplateLayoutForm(NetBoxModelForm):
+class FaceplateLayoutForm(FoldedFormMixin, NetBoxModelForm):
     device_type = DynamicModelChoiceField(
         queryset=DeviceType.objects.all(), required=False, label=_('Device type'),
         help_text=_('Layout for every device of this type'),
@@ -30,18 +31,21 @@ class FaceplateLayoutForm(NetBoxModelForm):
         help_text=_("Templates only: whose ports and picture the editor shows"),
     )
 
-    # Essentials first, then the settings of the chosen mode (the other mode's
-    # section is hidden by layout_form.js), then numbers, then rarely used options.
+    # Essentials first, then the settings of the chosen mode, then what is
+    # rarely changed. layout_form.js hides what does not apply: the other
+    # mode's section, and template fields once a device type or device is set.
     fieldsets = (
-        FieldSet('device_type', 'device', 'face', 'mode', 'description', 'tags', name=_('Layout')),
+        FieldSet('device_type', 'device', 'face', 'mode', name=_('Layout')),
         FieldSet('name', 'reference_type', name=_('Template')),
         FieldSet('image', name=_('Manual layout')),
         FieldSet(
             'adapter_ports', 'expected_ports', 'rows', 'flow', 'group_size', 'numbering_start',
             name=_('Auto layout'),
         ),
-        FieldSet('label_side', 'label_per', 'label_size', name=_('Port numbers')),
-        FieldSet('port_kinds', 'mirror_rows', name=_('Advanced')),
+        FoldedFieldSet(
+            'label_side', 'label_per', 'label_size', 'port_kinds', 'mirror_rows', name=_('Port Numbers and Options'),
+        ),
+        FoldedFieldSet('description', 'tags', name=_('More About the Layout')),
     )
 
     class Meta:
