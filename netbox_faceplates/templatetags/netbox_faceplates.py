@@ -4,7 +4,7 @@ from django import template
 from django.urls import reverse
 
 from .. import NetBoxFaceplatesConfig
-from ..assets import FOLDER
+from ..asset_view import FOLDER
 
 register = template.Library()
 

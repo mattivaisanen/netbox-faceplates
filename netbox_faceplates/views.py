@@ -13,7 +13,7 @@ from dcim.models import Device, DeviceType
 from netbox.views import generic
 from utilities.views import ConditionalLoginRequiredMixin, ViewTab, register_model_view
 
-from . import autolayout, connectors, filtersets, forms, layouts, render, tables, templates
+from . import autolayout, connectors, filtersets, forms, layout_templates, layouts, render, tables
 from .choices import FaceChoices, ModeChoices, PortKindChoices
 from .connectors import FACE_WIDTH
 from .models import FaceplateLayout
@@ -163,7 +163,7 @@ class DeviceOverrideView(ConditionalLoginRequiredMixin, View):
             return redirect(reverse('dcim:device_faceplate', args=[pk]))
         source = FaceplateLayout.objects.filter(device_type=device.device_type, face=face).first()
         if source is not None:
-            layout = templates.copy_layout(source, device=device)
+            layout = layout_templates.copy_layout(source, device=device)
         else:
             layout = FaceplateLayout(device=device, face=face)
             layout.full_clean()
@@ -203,7 +203,7 @@ class SaveAsTemplateView(ConditionalLoginRequiredMixin, View):
         if not name:
             messages.error(request, _('Give the template a name.'))
             return redirect(source.get_absolute_url())
-        template = templates.copy_layout(source, name=name, reference_type=source.device_type_for_images)
+        template = layout_templates.copy_layout(source, name=name, reference_type=source.device_type_for_images)
         messages.success(request, _('Saved as template "{name}".').format(name=name))
         return redirect(template.get_absolute_url())
 
@@ -243,7 +243,7 @@ class ApplyTemplateView(ConditionalLoginRequiredMixin, View):
         template = get_object_or_404(context['templates'], pk=request.POST.get('template'))
         if context['existing'] is not None and not request.user.has_perm(DELETE_PERM, context['existing']):
             raise PermissionDenied()
-        layout = templates.apply_template(template, device_type)
+        layout = layout_templates.apply_template(template, device_type)
         # How well it fits: ports of the type the template doesn't place are listed under the faceplate.
         drawing = layouts.build_face(face, device_type=device_type, layout=layout, details=False)
         placed = len([item for item, _rect in drawing.placed if item.kind != PortKindChoices.MODULEBAY])

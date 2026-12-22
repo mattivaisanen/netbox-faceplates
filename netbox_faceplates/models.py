@@ -38,7 +38,7 @@ def layout_image_path(instance, filename):
 class FaceplateLayout(NetBoxModel):
     # A layout belongs to a device type or to one device. A template belongs to
     # neither: it has a name instead, and is copied into a device type's own
-    # layout when applied (see templates.py). Exactly one of the three is set.
+    # layout when applied (see layout_templates.py). Exactly one of the three is set.
     name = models.CharField(
         verbose_name=_('template name'), max_length=100, blank=True,
         help_text=_('Templates only, e.g. "48 copper + 4 SFP". Applied by copying it to a device type.'),

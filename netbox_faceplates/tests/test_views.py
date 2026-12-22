@@ -6,7 +6,7 @@ from dcim.models import Device, DeviceRole, DeviceType, FrontPortTemplate, Manuf
 from utilities.testing import TestCase
 
 from netbox_faceplates.models import FaceplateLayout, PortPlacement
-from netbox_faceplates.templates import apply_template, copy_layout
+from netbox_faceplates.layout_templates import apply_template, copy_layout
 
 
 class FaceplatePagesTest(TestCase):
