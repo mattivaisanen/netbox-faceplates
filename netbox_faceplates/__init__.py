@@ -14,10 +14,9 @@ class NetBoxFaceplatesConfig(PluginConfig):
         "Draw each device's front and rear faceplate with live port status, a trace button per port, "
         'and the faceplate shown in rack elevations.'
     )
-    version = '0.1.0'
+    version = '0.2.0'
     author = 'Matti'
     base_url = 'faceplates'
-    # Only NetBox 4.7 is tested.
     min_version = '4.7.0'
 
     default_settings = {
@@ -48,22 +47,17 @@ class NetBoxFaceplatesConfig(PluginConfig):
 
     def ready(self):
         super().ready()
-        from . import signals  # noqa: F401  (connects the receivers)
+        # Importing connects the signal receivers and registers the settings check.
+        from . import signals  # noqa: F401
         from .elevation import patch_rack_elevation_svg
+        from .settings import get_setting
 
-        if self.settings('elevation_faceplates'):
+        if get_setting('elevation_faceplates'):
             patch_rack_elevation_svg()
-        if self.settings('device_page_preview'):
+        if get_setting('device_page_preview'):
             from .panels import add_to_device_page
 
             add_to_device_page()
-
-    @classmethod
-    def settings(cls, key):
-        """One plugin setting, from PLUGINS_CONFIG or the default above."""
-        from django.conf import settings
-
-        return settings.PLUGINS_CONFIG.get(cls.name, {}).get(key, cls.default_settings[key])
 
 
 config = NetBoxFaceplatesConfig

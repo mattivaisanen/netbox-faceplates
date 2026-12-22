@@ -13,8 +13,15 @@ _draw_device itself is not replaced and is still called through self, so
 other plugins that wrap it (netbox-change-approval draws its pending
 outline there) keep working, in either PLUGINS order. Whatever method is
 on the class when this runs is called for devices without a faceplate.
+
+If NetBox changes these methods, nothing is wrapped and a warning is logged:
+elevations then look as NetBox draws them.
 """
+import logging
+
 from django.urls import reverse
+
+logger = logging.getLogger(__name__)
 
 _patched = False
 
@@ -61,10 +68,15 @@ def patch_rack_elevation_svg():
     if _patched:
         return
 
-    from dcim.svg.racks import RackElevationSVG
+    try:
+        from dcim.svg.racks import RackElevationSVG
 
-    original_front = RackElevationSVG.draw_device_front
-    original_rear = RackElevationSVG.draw_device_rear
+        original_front = RackElevationSVG.draw_device_front
+        original_rear = RackElevationSVG.draw_device_rear
+        RackElevationSVG._draw_device  # called below
+    except (ImportError, AttributeError):
+        logger.warning('Rack elevation code not as expected; faceplates not added to rack elevations.')
+        return
 
     def draw_device_front(self, device, coords, size):
         image = _faceplate_image(self, device, 'front')

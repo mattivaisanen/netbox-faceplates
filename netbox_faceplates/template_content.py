@@ -30,22 +30,24 @@ class ComponentTabFaceplate(PluginTemplateExtension):
     models = ['dcim.device']
 
     def alerts(self):
-        from . import NetBoxFaceplatesConfig, layouts
+        from . import layouts
+        from .settings import get_setting
         from .views import device_card_context
 
         request = self.context.get('request')
         match = getattr(request, 'resolver_match', None)
         kind = TAB_KINDS.get(match.url_name if match else None)
-        if not kind or not NetBoxFaceplatesConfig.settings('component_tab_faceplates'):
+        if not kind or not get_setting('component_tab_faceplates'):
             return ''
         device = self.context['object']
         try:
             # The side these ports are usually on (plugin defaults), when that side has a faceplate.
-            face = 'front' if kind in NetBoxFaceplatesConfig.settings('front_port_kinds') else 'rear'
+            face = 'front' if kind in get_setting('front_port_kinds') else 'rear'
             # A virtual chassis lists every member's interfaces here, so show every member's faceplate.
             members = None
             if kind == 'interface' and device.virtual_chassis_id:
-                members = list(device.virtual_chassis.members.order_by('vc_position', 'name'))
+                members = device.virtual_chassis.members.restrict(request.user, 'view')
+                members = list(members.order_by('vc_position', 'name'))
                 if not any(face in layouts.faces_with_faceplate(m) for m in members):
                     return ''
             elif face not in layouts.faces_with_faceplate(device):

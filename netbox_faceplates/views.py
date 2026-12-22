@@ -1,9 +1,14 @@
+import hashlib
+
 from django.contrib import messages
 from django.core.exceptions import PermissionDenied
+from django.db import transaction
 from django.http import Http404, HttpResponse
 from django.middleware.csrf import get_token
 from django.shortcuts import get_object_or_404, redirect
 from django.urls import reverse
+from django.utils.cache import get_conditional_response
+from django.utils.http import quote_etag
 from django.utils.safestring import mark_safe
 from django.utils.translation import gettext as _
 from django.utils.translation import gettext_lazy
@@ -11,6 +16,7 @@ from django.views.generic import View
 
 from dcim.models import Device, DeviceType
 from netbox.views import generic
+from utilities.exceptions import PermissionsViolation
 from utilities.views import ConditionalLoginRequiredMixin, ViewTab, register_model_view
 
 from . import autolayout, connectors, filtersets, forms, layout_templates, layouts, render, tables
@@ -143,7 +149,8 @@ class DeviceTypeFaceplateView(generic.ObjectView):
 
     def get_extra_context(self, request, instance):
         faces = [
-            _face_context(layouts.build_face(face, device_type=instance), request, 'device_type', instance)
+            _face_context(layouts.build_face(face, device_type=instance, user=request.user), request,
+                          'device_type', instance)
             for face in FaceChoices.values()
         ]
         return {'faces': faces, 'cards': [f['cards'] for f in faces]}
@@ -162,12 +169,18 @@ class DeviceOverrideView(ConditionalLoginRequiredMixin, View):
             messages.info(request, _('This device already has its own layout for this face.'))
             return redirect(reverse('dcim:device_faceplate', args=[pk]))
         source = FaceplateLayout.objects.filter(device_type=device.device_type, face=face).first()
-        if source is not None:
-            layout = layout_templates.copy_layout(source, device=device)
-        else:
-            layout = FaceplateLayout(device=device, face=face)
-            layout.full_clean()
-            layout.save()
+        try:
+            if source is not None:
+                layout = layout_templates.copy_layout(source, request.user, device=device)
+            else:
+                with transaction.atomic():
+                    layout = FaceplateLayout(device=device, face=face)
+                    layout.full_clean()
+                    layout.save()
+                    layout_templates.check_may_add(layout, request.user)
+        except PermissionsViolation as e:
+            messages.error(request, e.message)
+            return redirect(reverse('dcim:device_faceplate', args=[pk]))
         messages.success(request, _('This device now has its own {face} layout.').format(face=face))
         if layout.mode == ModeChoices.MANUAL:
             return redirect(reverse('plugins:netbox_faceplates:faceplatelayout_editor', args=[layout.pk]))
@@ -181,11 +194,14 @@ class FaceplateSVGView(ConditionalLoginRequiredMixin, View):
         if face not in FaceChoices.values():
             raise Http404()
         device = get_object_or_404(Device.objects.restrict(request.user, 'view').select_related('device_type'), pk=pk)
-        drawing = layouts.build_face(face, device=device, details=False)
+        drawing = layouts.build_face(face, device=device, user=request.user, details=False)
         response = HttpResponse(render.render(drawing, embed_picture=True), content_type='image/svg+xml')
-        # Port status changes with every cable, so browsers must ask again each time.
+        # Port status changes with every cable, so browsers must ask again each
+        # time. The tag is made from the drawing itself: an unchanged faceplate
+        # is answered with an empty "not modified".
         response['Cache-Control'] = 'private, no-cache'
-        return response
+        response['ETag'] = quote_etag(hashlib.sha256(response.content).hexdigest())
+        return get_conditional_response(request, etag=response['ETag'], response=response)
 
 
 #
@@ -203,7 +219,12 @@ class SaveAsTemplateView(ConditionalLoginRequiredMixin, View):
         if not name:
             messages.error(request, _('Give the template a name.'))
             return redirect(source.get_absolute_url())
-        template = layout_templates.copy_layout(source, name=name, reference_type=source.device_type_for_images)
+        try:
+            template = layout_templates.copy_layout(
+                source, request.user, name=name, reference_type=source.device_type_for_images)
+        except PermissionsViolation as e:
+            messages.error(request, e.message)
+            return redirect(source.get_absolute_url())
         messages.success(request, _('Saved as template "{name}".').format(name=name))
         return redirect(template.get_absolute_url())
 
@@ -240,12 +261,20 @@ class ApplyTemplateView(ConditionalLoginRequiredMixin, View):
     def post(self, request, pk, face):
         device_type = self._get_type(request, pk, face)
         context = self._context(request, device_type, face)
-        template = get_object_or_404(context['templates'], pk=request.POST.get('template'))
+        form = forms.ApplyTemplateForm(request.POST, templates=context['templates'])
+        if not form.is_valid():
+            messages.error(request, _('Choose a template from the list.'))
+            return redirect(request.path)
+        template = form.cleaned_data['template']
         if context['existing'] is not None and not request.user.has_perm(DELETE_PERM, context['existing']):
             raise PermissionDenied()
-        layout = layout_templates.apply_template(template, device_type)
+        try:
+            layout = layout_templates.apply_template(template, device_type, request.user)
+        except PermissionsViolation as e:
+            messages.error(request, e.message)
+            return redirect(context['return_url'])
         # How well it fits: ports of the type the template doesn't place are listed under the faceplate.
-        drawing = layouts.build_face(face, device_type=device_type, layout=layout, details=False)
+        drawing = layouts.build_face(face, device_type=device_type, layout=layout, user=request.user, details=False)
         placed = len([item for item, _rect in drawing.placed if item.kind != PortKindChoices.MODULEBAY])
         missing = len(drawing.unplaced)
         message = _('Applied "{name}": {placed} ports placed.').format(name=template.name, placed=placed)
@@ -258,6 +287,12 @@ class ApplyTemplateView(ConditionalLoginRequiredMixin, View):
 #
 # Layouts
 #
+
+def _may_view_owner(layout, user):
+    """Whether the user may view the device or device type whose ports and picture this layout shows."""
+    owner = layout.device or layout.device_type_for_images
+    return owner is None or type(owner).objects.restrict(user, 'view').filter(pk=owner.pk).exists()
+
 
 @register_model_view(FaceplateLayout, 'list', path='', detail=False)
 class FaceplateLayoutListView(generic.ObjectListView):
@@ -272,12 +307,14 @@ class FaceplateLayoutView(generic.ObjectView):
     queryset = FaceplateLayout.objects.select_related('device_type', 'device__device_type')
 
     def get_extra_context(self, request, instance):
+        # Nothing to draw for a template without a reference type, or for a device or type the user may not view.
+        may_view = _may_view_owner(instance, request.user)
+        if instance.device_type_for_images is None or not may_view:
+            return {'svg': '', 'placed_count': instance.placements.count(), 'unplaced': [], 'restricted': not may_view}
         face = layouts.build_face(
             instance.face, device=instance.device, device_type=instance.device_type_for_images, layout=instance,
             user=request.user,
-        ) if instance.device_type_for_images else None
-        if face is None:  # a template with no reference device type: nothing to draw
-            return {'svg': '', 'placed_count': 0, 'unplaced': []}
+        )
         return {
             'svg': mark_safe(render.render(face)),
             'placed_count': len(face.placed),
@@ -324,6 +361,8 @@ class FaceplateLayoutEditorView(generic.ObjectView):
         device_type = instance.device_type_for_images
         if device_type is None:
             raise Http404()  # a template needs a reference device type to be edited
+        if not _may_view_owner(instance, request.user):
+            raise PermissionDenied()
         face = layouts.build_face(instance.face, device=instance.device, device_type=device_type,
                                   layout=instance, user=request.user, details=False)
         items = [item for item, _rect in face.placed] + face.unplaced
@@ -347,9 +386,10 @@ class FaceplateLayoutEditorView(generic.ObjectView):
             'placements': [
                 {'kind': p.kind, 'name': p.name, 'x': p.x, 'y': p.y, 'w': p.width, 'h': p.height,
                  'label': p.label_side}
-                for p in instance.placements.all()
+                for p in instance.placements.all() if (p.kind, p.name) not in face.hidden
             ],
-            'blocks': instance.editor_blocks or [],
+            # Ports the user may not view are left out; the API keeps them when told so (keep_hidden).
+            'blocks': [b for b in instance.editor_blocks or [] if not layouts.has_hidden_port(b, face.hidden)],
             # Each connector's outline, so placed ports look like they do on the Faceplate tab.
             'icons': {shape: render.icon(shape) for shape in {item.shape for item in items}},
             'icon_rj45_down': render.icon('rj45', notch_up=False),

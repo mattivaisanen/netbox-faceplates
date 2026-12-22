@@ -1,3 +1,5 @@
+import math
+
 from rest_framework import serializers
 
 from dcim.api.serializers import DeviceSerializer, DeviceTypeSerializer
@@ -5,7 +7,8 @@ from netbox.api.fields import ChoiceField
 from netbox.api.serializers import NetBoxModelSerializer
 
 from ..choices import FaceChoices, FlowChoices, ModeChoices, NumberingChoices, PortKindChoices
-from ..models import FaceplateLayout, PortPlacement
+from ..models import PLACEMENT_FIELDS, FaceplateLayout, PortPlacement
+from ..pictures import check_picture_size
 
 
 class FaceplateLayoutSerializer(NetBoxModelSerializer):
@@ -28,6 +31,10 @@ class FaceplateLayoutSerializer(NetBoxModelSerializer):
         )
         brief_fields = ('id', 'url', 'display', 'device_type', 'device', 'face', 'mode')
 
+    def validate_image(self, image):
+        check_picture_size(image)
+        return image
+
 
 class PortPlacementSerializer(serializers.ModelSerializer):
     """One port's area in a manual layout, as fractions (0-1) of the face."""
@@ -35,9 +42,11 @@ class PortPlacementSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = PortPlacement
-        fields = ('kind', 'name', 'x', 'y', 'width', 'height', 'label_side')
+        fields = PLACEMENT_FIELDS
 
     def validate(self, data):
+        if not all(math.isfinite(data[name]) for name in ('x', 'y', 'width', 'height')):
+            raise serializers.ValidationError('Positions and sizes must be numbers.')
         if data['x'] + data['width'] > 1.0001 or data['y'] + data['height'] > 1.0001:
             raise serializers.ValidationError('The area must stay inside the face.')
         return data
