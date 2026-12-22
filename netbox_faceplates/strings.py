@@ -27,20 +27,22 @@ TEXTS = (
     gettext_noop('{placed} of {total} placed'),
     gettext_noop('All ports are placed.'),
     gettext_noop('Placing {name}: click or drag on the picture.'),
-    gettext_noop('Saving failed: {error}'),
-    gettext_noop('Select two or more ports first, e.g. with Select type.'),
-    gettext_noop('Drag to spread the columns'),
-    gettext_noop('Drag to spread the rows'),
+    gettext_noop('The layout could not be saved: {error}'),
+    gettext_noop('Select at least two ports first, for example with "Select all of type".'),
+    gettext_noop('Drag to change the space between columns'),
+    gettext_noop('Drag to change the space between rows'),
     gettext_noop('{count} ports'),
     gettext_noop('{count} × {type} selected'),
     gettext_noop('{count} ports selected'),
-    gettext_noop('Drag the block so port 1 sits on the picture, then drag the right and bottom edges until the last port lines up.'),
-    gettext_noop('Place as Block lays the selected ports out together.'),
-    gettext_noop('Select type picks all ports of one kind; or click a port in the list, then click on the picture.'),
-    gettext_noop('All placements are replaced with the auto layout.'),
-    gettext_noop('Replace Placements'),
+    gettext_noop('Drag the block to put port 1 in the correct position on the picture. Then drag the right '
+                 'and bottom edges until the last port is in the correct position.'),
+    gettext_noop('Click "Place as Block" to place the selected ports together.'),
+    gettext_noop('To select all ports of one type, use "Select all of type". To place one port, click it in '
+                 'the list and then click its position on the picture.'),
+    gettext_noop('The automatic layout replaces all current port positions.'),
+    gettext_noop('Replace Port Positions'),
     gettext_noop('Cancel'),
-    gettext_noop('Nothing selected'),
+    gettext_noop('No ports selected'),
 )
 
 

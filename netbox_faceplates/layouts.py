@@ -237,9 +237,9 @@ def _place_manual(result, items, layout):
 
 def _describe(layout):
     if layout is None:
-        return _('Auto layout, default settings')
+        return _('Automatic layout, default settings')
     owner = _('This device') if layout.device_id else _('Device type')
-    mode = _('manual layout') if layout.mode == ModeChoices.MANUAL else _('auto layout')
+    mode = _('manual layout') if layout.mode == ModeChoices.MANUAL else _('automatic layout')
     return f'{owner}, {mode}'
 
 

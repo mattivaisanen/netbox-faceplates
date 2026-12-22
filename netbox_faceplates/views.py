@@ -219,7 +219,7 @@ class SaveAsTemplateView(ConditionalLoginRequiredMixin, View):
             raise PermissionDenied()
         name = request.POST.get('name', '').strip()[:100]
         if not name:
-            messages.error(request, _('Give the template a name.'))
+            messages.error(request, _('Enter a name for the template.'))
             return redirect(source.get_absolute_url())
         try:
             template = layout_templates.copy_layout(
@@ -227,7 +227,7 @@ class SaveAsTemplateView(ConditionalLoginRequiredMixin, View):
         except PermissionsViolation as e:
             messages.error(request, e.message)
             return redirect(source.get_absolute_url())
-        messages.success(request, _('Saved as template "{name}".').format(name=name))
+        messages.success(request, _('The layout was saved as the template "{name}".').format(name=name))
         return redirect(template.get_absolute_url())
 
 
@@ -265,7 +265,7 @@ class ApplyTemplateView(ConditionalLoginRequiredMixin, View):
         context = self._context(request, device_type, face)
         form = forms.ApplyTemplateForm(request.POST, templates=context['templates'])
         if not form.is_valid():
-            messages.error(request, _('Choose a template from the list.'))
+            messages.error(request, _('Select a template from the list.'))
             return redirect(request.path)
         template = form.cleaned_data['template']
         if context['existing'] is not None and not request.user.has_perm(DELETE_PERM, context['existing']):
@@ -279,9 +279,11 @@ class ApplyTemplateView(ConditionalLoginRequiredMixin, View):
         drawing = layouts.build_face(face, device_type=device_type, layout=layout, user=request.user, details=False)
         placed = len([item for item, _rect in drawing.placed if item.kind != PortKindChoices.MODULEBAY])
         missing = len(drawing.unplaced)
-        message = _('Applied "{name}": {placed} ports placed.').format(name=template.name, placed=placed)
+        message = _('The template "{name}" was applied. Ports placed: '
+                    '{placed}.').format(name=template.name, placed=placed)
         if missing:
-            message += ' ' + _('{count} not placed, listed under the faceplate.').format(count=missing)
+            message += ' ' + _('Ports without a position: {count}. They are listed under the '
+                               'faceplate.').format(count=missing)
         messages.success(request, message)
         return redirect(context['return_url'])
 

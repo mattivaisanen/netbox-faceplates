@@ -38,7 +38,7 @@ class FaceplatePreviewPanel(Panel):
                 drawing = layouts.build_face('front', device=device, user=user, details=False)
                 faces.append(mark_safe(render.render(drawing)))
         except Exception:  # a preview must never break the device page
-            logger.exception('Faceplate preview failed for device %s', device.pk)
+            logger.exception('Could not create the faceplate preview of device %s', device.pk)
         ctx['faces'] = faces
         ctx['tab_url'] = reverse('dcim:device_faceplate', args=[device.pk])
         return ctx
@@ -59,7 +59,8 @@ def add_to_device_page():
             return
         index = next(i for i, p in enumerate(panels) if isinstance(p, DeviceManagementPanel))
     except (ImportError, AttributeError, IndexError, StopIteration):
-        logger.warning('Device page layout not as expected; faceplate preview not added.')
+        logger.warning('This version of NetBox has a different device page, so the faceplate preview is not '
+                       'shown.')
         return
     panels.insert(index + 1, FaceplatePreviewPanel())
     column.panels = tuple(panels)

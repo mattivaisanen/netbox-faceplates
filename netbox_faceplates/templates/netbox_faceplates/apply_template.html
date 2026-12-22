@@ -12,14 +12,14 @@
           {% if templates %}
             <form method="post">
               {% csrf_token %}
-              <p class="text-muted">{% trans "The template is copied into this device type's own layout, which you can then change for this type alone. Ports the template doesn't place are listed under the faceplate." %}</p>
+              <p class="text-muted">{% trans "The template is copied to the layout of this device type. You can then change the layout without changing the template. Ports that have no position in the template are listed under the faceplate." %}</p>
               <select name="template" class="form-select mb-3" required>
                 {% for t in templates %}
                   <option value="{{ t.pk }}">{{ t.name }} · {{ t.get_mode_display }}{% if t.reference_type %} · {% blocktrans with ref=t.reference_type %}from {{ ref }}{% endblocktrans %}{% endif %}</option>
                 {% endfor %}
               </select>
               {% if existing %}
-                <div class="alert alert-warning">{% trans "This device type already has a layout for this face. Applying replaces it." %}</div>
+                <div class="alert alert-warning">{% trans "This device type already has a layout for this face. The template replaces it." %}</div>
               {% endif %}
               <div class="text-end">
                 <a href="{{ return_url }}" class="btn btn-outline-secondary">{% trans "Cancel" %}</a>
@@ -27,7 +27,7 @@
               </div>
             </form>
           {% else %}
-            <p class="mb-0">{% blocktrans with face=face_name|lower %}No templates for the {{ face }} yet. Open a layout and use <strong>Save as Template</strong> to make one.{% endblocktrans %}</p>
+            <p class="mb-0">{% blocktrans with face=face_name|lower %}There are no templates for the {{ face }} yet. To create one, open a layout and click <strong>Save as Template</strong>.{% endblocktrans %}</p>
           {% endif %}
         </div>
       </div>

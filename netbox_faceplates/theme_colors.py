@@ -42,6 +42,7 @@ def embed(svg):
     try:
         rules = ' '.join(f'--tblr-{name}: {value(name)};' for name in sorted(set(VARIABLE.findall(svg))))
     except Exception as e:  # a missing stylesheet must not break the rack elevation
-        logger.warning("NetBox's stylesheet could not be read; faceplates in elevations have no colours: %s", e)
+        logger.warning('The stylesheet of NetBox could not be read, so faceplates in rack elevations have no '
+                       'colors: %s', e)
         return svg
     return svg.replace('<defs', f'<style>:root {{ {rules} }}</style><defs', 1)

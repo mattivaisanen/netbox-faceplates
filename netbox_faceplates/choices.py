@@ -18,8 +18,8 @@ class ModeChoices(ChoiceSet):
     MANUAL = 'manual'
 
     CHOICES = (
-        (AUTO, _('Auto')),
-        (MANUAL, _('Manual')),
+        (AUTO, _('Automatic')),
+        (MANUAL, _('Single')),
     )
 
 
@@ -29,7 +29,7 @@ class FlowChoices(ChoiceSet):
     HORIZONTAL = 'horizontal'
 
     CHOICES = (
-        (VERTICAL, _('Vertical (1 over 2)')),
+        (VERTICAL, _('Vertical (port 1 above port 2)')),
         (HORIZONTAL, _('Horizontal (along the row)')),
     )
 
