@@ -23,4 +23,8 @@ PLUGINS_CONFIG = {
 | `auto_device_roles` | `[]` | Device role slugs whose devices get an auto faceplate without a layout, e.g. `['patch-panel']`. Other devices need a layout (theirs or their type's). |
 | `device_page_preview` | `True` | A small front faceplate preview on the device page, under Management, for devices that have a faceplate. |
 | `component_tab_faceplates` | `True` | The faceplate above the list on a device's Interfaces, Front ports, Rear ports, Console and Power tabs. |
-| `max_image_size_mb` | `5` | Largest picture accepted for a manual layout. |
+| `max_image_size_mb` | `5` | Largest picture accepted for a manual layout, in the form and the REST API. |
+
+A wrong value, such as a misspelled port kind, never stops NetBox:
+`manage.py` commands such as `migrate` show a warning that names the setting,
+and its default is used.

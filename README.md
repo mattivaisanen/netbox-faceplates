@@ -1,69 +1,47 @@
 # netbox-faceplates
 
-A NetBox plugin that draws the front and rear of each device as a picture
-of its ports, and shows on that picture which ports are in use.
+This NetBox plugin draws the front and rear of a device as a picture of its
+ports, and shows which ports are in use. It is for anyone who patches cables or
+plans connections and wants to see a switch or patch panel as it looks in the
+rack, instead of reading a list of ports.
 
-Open a device in NetBox and its new **Faceplate** tab shows the device as
-it looks in the rack: every jack, fibre adapter, SFP cage and power inlet in
-its place. A port with a cable shows a plug in it, a free port shows an
-empty opening. Rest the mouse on a port to see what it is connected to,
-and press **Trace** to follow the cable through NetBox's own trace view.
+![Faceplate tab of a 48-port switch with the hover card of one port](docs/images/faceplate-tab.png)
 
-The same live picture replaces the device image in rack elevations, so a
-look at the rack shows which ports are taken.
+## What it does
 
-## How faceplates are made
-
-- **Automatically**: the plugin lays out the device's
-  ports by itself, one block per connector shape, in port-name order. A
-  fibre panel with SC/APC and SC/UPC ports gets one continuous grid of
-  green and blue adapters. A few settings per device type tune it: number of rows, port 1
-  above or beside port 2, gaps after every N ports, ports stacked into
-  duplex or larger adapters, and whether numbering
-  starts at the top or bottom.
-- **By hand**, for devices where the real layout matters: an editor shows
-  the device type's front or rear picture (or one you upload) and you draw
-  each port's area over it. A tool fills a whole row of ports from its
-  first and last port.
-
-A layout belongs to a device type and is used by every device of that
-type. A single device can have its own layout instead.
+- Adds a **Faceplate** tab to devices, with every jack, fibre adapter, SFP cage
+  and power inlet in its place.
+- Shows port state by colour: connected, planned cable, free or disabled.
+- Shows what a port is connected to when you rest the mouse on it, with
+  NetBox's own **Trace** and **Connect cable** one click away.
+- Draws the same live picture in rack elevations, on the device page and above
+  the device's port lists.
+- Lays ports out automatically, with settings for rows, groups, fibre adapters
+  and numbering.
+- Has an editor for placing ports by hand over a photo of the device.
+- Shares one layout between all devices of a type, and copies layouts to other
+  types as templates.
+- Shows module bays with the installed module's ports inside.
 
 Faceplates are opt-in. A device gets one when it or its device type has a
-layout (an Auto layout with no settings is enough), or when its role is
-listed in the `auto_device_roles` setting. Other devices look exactly as
-NetBox draws them.
+layout, or when its role is listed in the `auto_device_roles` setting. Other
+devices look exactly as NetBox draws them.
 
-## What it shows
-
-- Interfaces, front and rear ports, console and console server ports,
-  power ports and power outlets, each as its own connector shape.
-- Module bays as plates, with the installed module's ports inside; an
-  empty bay is drawn empty.
-- Port state: connected (green plug), planned or decommissioning cable
-  (amber plug), free (empty opening), disabled interface (red strike).
-- Fibre adapter colour by polish: APC green, UPC blue, others grey.
-
-## What it doesn't do
-
-- It never changes NetBox's own data. Layouts live in the plugin's own
-  tables; cables are still made in NetBox as usual.
-- Virtual interfaces (LAGs, VLAN interfaces, ...) are not drawn; a port's
-  LAG is named in its hover card.
-- It has no trace view of its own: **Trace** opens NetBox's.
+The plugin never changes NetBox's own data, and virtual interfaces are not
+drawn.
 
 ## Requirements
 
-- NetBox 4.7. Tested on 4.7.0 and 4.7.5; NetBox refuses to load the plugin
-  on older versions.
-- No other plugins, and no Python packages beyond what NetBox installs.
+- NetBox 4.7 or later (tested on 4.7.0 and 4.7.7). On an older NetBox the plugin
+  is skipped with a warning and NetBox starts without it.
+- No other plugins or Python packages.
 
 ## Installation
 
 Install into NetBox's Python environment:
 
 ```bash
-pip install git+https://github.com/mattivaisanen/netbox-faceplates.git
+pip install git+https://github.com/mattivaisanen/netbox-faceplates.git@v0.2.0
 ```
 
 Enable it in `configuration.py`:
@@ -76,35 +54,21 @@ Create the plugin's tables and restart NetBox:
 
 ```bash
 cd /opt/netbox/netbox && python manage.py migrate netbox_faceplates
-sudo systemctl restart netbox
+sudo systemctl restart netbox netbox-rq
 ```
 
-Anyone who can view a device sees its Faceplate tab. To create and edit
-layouts, give users the `netbox_faceplates` permissions under
-**Admin → Permissions**. See [docs/installation.md](docs/installation.md).
+Then open a device type, go to its **Faceplate** tab and add a layout. Users see
+the ports they have view permission on; see
+[permissions](docs/installation.md#permissions).
 
 ## Upgrading
 
+Read the [changelog](CHANGELOG.md), then install the new version:
+
 ```bash
-pip install --upgrade --force-reinstall --no-deps git+https://github.com/mattivaisanen/netbox-faceplates.git
-cd /opt/netbox/netbox && python manage.py migrate
-```
-
-Then restart NetBox. The [changelog](CHANGELOG.md) lists what each version
-needs.
-
-## With netbox-change-approval
-
-Both plugins draw into rack elevations and work together in either
-`PLUGINS` order; pending changes still get their outline over the
-faceplate. Layouts are documentation, so leave them out of approval:
-
-```python
-PLUGINS_CONFIG = {
-    'netbox_change_approval': {
-        'exempt_models': ['netbox_faceplates.faceplatelayout'],
-    },
-}
+pip install --upgrade git+https://github.com/mattivaisanen/netbox-faceplates.git@v0.2.0
+cd /opt/netbox/netbox && python manage.py migrate netbox_faceplates
+sudo systemctl restart netbox netbox-rq
 ```
 
 ## Uninstalling
@@ -115,13 +79,13 @@ python manage.py prepare_faceplates_uninstall
 python manage.py migrate netbox_faceplates zero
 ```
 
-Then take `netbox_faceplates` out of `PLUGINS`, restart NetBox and
-`pip uninstall netbox-faceplates`. See
+Then take `netbox_faceplates` out of `PLUGINS`, restart NetBox and run
+`pip uninstall netbox-faceplates`. Details are in
 [docs/installation.md](docs/installation.md#uninstalling).
 
 ## Documentation
 
-- [Installation, upgrading and uninstalling](docs/installation.md)
+- [Installation, permissions and uninstalling](docs/installation.md)
 - [Using faceplates](docs/usage.md)
 - [Configuration](docs/configuration.md)
 - [REST API](docs/api.md)

@@ -178,8 +178,8 @@ its module's ports fill it, or place module ports one by one.
 
 ## Rack elevations
 
-Devices show their live faceplate instead of the device type picture when
-they have a layout, or when their type has no picture for that side.
+Devices that have a faceplate for that side show it instead of the device
+type picture. Other devices look as NetBox draws them.
 Elevations show port state but no hover cards; clicking still opens the
 device. NetBox's **Images and Labels** menu works as before.
 
