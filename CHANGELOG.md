@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+Changed:
+- The hover card opens above or below the faceplate instead of over it, so the other ports stay visible and selectable. On a faceplate too tall for the window, it covers as few ports as possible.
+- Moving the pointer to the hover card's buttons no longer switches to the ports on the way.
+
 Fixed:
 - Virtual chassis members show their ports on a layout made with another member's port names: `2/0/1` on the member at position 2 uses the place of `1/0/1`. Exact names still come first, and devices outside a virtual chassis are not affected.
 
