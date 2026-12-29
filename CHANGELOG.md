@@ -3,7 +3,7 @@
 ## Unreleased
 
 Changed:
-- The hover card opens above or below the faceplate instead of over it, so the other ports stay visible and selectable. On a faceplate too tall for the window, it covers as few ports as possible.
+- The hover card opens right above or below its faceplate instead of over it, so the other ports of that device stay visible and selectable. On a faceplate too tall for the window, it covers as few ports as possible.
 - Moving the pointer to the hover card's buttons no longer switches to the ports on the way.
 
 Fixed:

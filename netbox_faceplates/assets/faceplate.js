@@ -130,7 +130,7 @@
     active = null;
   }
 
-  // The visible part of every port in a faceplate, except one. Ports scrolled out of a zoomed faceplate are left out.
+  // The visible part of a faceplate's ports, except one. Ports outside a zoomed faceplate's view are left out.
   function portBoxes(stage, stageBox, except) {
     var boxes = [];
     stage.querySelectorAll('.nbf-port').forEach(function (port) {
@@ -142,10 +142,10 @@
     return boxes;
   }
 
-  // Where to open a port's card, in window coordinates, so that the other ports stay in reach:
-  // below or above the faceplate, or below or above the whole stack when virtual chassis members
-  // are shown together. The place that covers the fewest ports (and toolbar buttons) wins, then the nearest one.
-  // A faceplate too tall for all of these gets the card on itself, where it covers the fewest ports.
+  // Where to open a port's card, in window coordinates, so that the faceplate's other ports stay
+  // in reach: below or above the faceplate, whichever is nearer. In a virtual chassis it may cover
+  // other members. A faceplate too tall for both gets the card on itself, where it covers the
+  // fewest ports.
   function placeCard(stage, stageBox, port, width, height) {
     function clampLeft(left) { return Math.max(stageBox.left, Math.min(left, stageBox.right - width)); }
     function covered(boxes, left, top) {
@@ -158,23 +158,17 @@
     var windowTop = header ? Math.max(0, header.getBoundingClientRect().bottom) : 0;
     var left = clampLeft(openedAt.x - 60);
     var below = stageBox.bottom + GAP, above = stageBox.top - GAP - height;
-    var tops = [below, above], others = [];
-    document.querySelectorAll('.nbf-stage').forEach(function (other) {
-      var b = other.getBoundingClientRect();
-      if (other === stage || !b.height) return;  // the hidden side has no height
-      tops.push(b.bottom + GAP, b.top - GAP - height);
-      others = others.concat(portBoxes(other, b));
-    });
-    // The toolbar's buttons count too: they are needed right after selecting ports.
+    var buttons = [];
+    // The toolbar's buttons stay in reach too: they are needed right after selecting ports.
     document.querySelectorAll('.nbf-toolbar .btn').forEach(function (button) {
       var b = button.getBoundingClientRect();
-      if (b.width) others.push(b);
+      if (b.width) buttons.push(b);
     });
-    var outside = tops.filter(function (top) {
-      return (top >= below || top <= above) && top >= windowTop && top + height <= window.innerHeight;
+    var outside = [below, above].filter(function (top) {
+      return top >= windowTop && top + height <= window.innerHeight;
     }).map(function (top) {
       var distance = Math.abs(top + height / 2 - openedAt.y);
-      return { left: left, top: top, count: covered(others, left, top), distance: distance };
+      return { left: left, top: top, count: covered(buttons, left, top), distance: distance };
     });
     if (outside.length) {
       return outside.sort(function (a, b) { return a.count - b.count || a.distance - b.distance; })[0];
@@ -218,8 +212,6 @@
   function hover(port, event) {
     clearTimeout(switchTimer);
     if (active && active !== port && towardsCard(event)) {
-      // Crossing another member's faceplate: keep the card a little longer.
-      if (active.closest('.nbf-stage') !== port.closest('.nbf-stage')) hideSoon();
       switchTimer = setTimeout(function () { show(port, false, event); }, SWITCH_DELAY);
     } else show(port, false, event);
   }

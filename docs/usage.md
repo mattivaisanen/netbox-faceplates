@@ -14,7 +14,7 @@ Devices that have a faceplate get a **Faceplate** tab. **Front** and
 | Green / blue / grey adapter body | APC / UPC / other fibre polish |
 
 Rest the mouse on a port, or click it or press Enter on it, for its card. The
-card opens above or below the faceplate, so the other ports stay in reach:
+card opens right above or below the faceplate, so its other ports stay in reach:
 type, far end, cable, speed, LAG, module and description. **Trace** opens
 NetBox's trace view for the port; **Open** opens the port itself.
 
