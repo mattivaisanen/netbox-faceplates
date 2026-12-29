@@ -115,11 +115,105 @@
   var active = null;  // the port whose card is showing
   var built = new Map();  // card contents already built, per port (built once, reused on every hover)
 
+  var openedAt = null;  // where the pointer was when the card opened
+  var hideTimer = null, switchTimer = null;
+  var GAP = 6;            // space between the faceplate (or port) and its card
+  var HIDE_DELAY = 250;   // time to cross that space, in ms
+  var SWITCH_DELAY = 150; // time to cross other ports on the way to the card, in ms
+
   function hideAll() {
+    clearTimeout(hideTimer);
+    clearTimeout(switchTimer);
     pinned = null;
     document.querySelectorAll('.nbf-hovercard').forEach(function (c) { c.classList.add('d-none'); });
     if (active) active.classList.remove('nbf-active');
     active = null;
+  }
+
+  // The visible part of a faceplate's ports, except one. Ports outside a zoomed faceplate's view are left out.
+  function portBoxes(stage, stageBox, except) {
+    var boxes = [];
+    stage.querySelectorAll('.nbf-port').forEach(function (port) {
+      if (port === except) return;
+      var b = port.getBoundingClientRect();
+      if (b.width && b.right > stageBox.left && b.left < stageBox.right && b.bottom > stageBox.top &&
+        b.top < stageBox.bottom) boxes.push(b);
+    });
+    return boxes;
+  }
+
+  // Where to open a port's card, in window coordinates, so that the faceplate's other ports stay
+  // in reach: below or above the faceplate, whichever is nearer. In a virtual chassis it may cover
+  // other members. A faceplate too tall for both gets the card on itself, where it covers the
+  // fewest ports.
+  function placeCard(stage, stageBox, port, width, height) {
+    function clampLeft(left) { return Math.max(stageBox.left, Math.min(left, stageBox.right - width)); }
+    function covered(boxes, left, top) {
+      return boxes.filter(function (b) {
+        return b.left < left + width && b.right > left && b.top < top + height && b.bottom > top;
+      }).length;
+    }
+    // The window's top, below NetBox's own header, which stays in place while scrolling.
+    var header = document.querySelector('header.sticky-top');
+    var windowTop = header ? Math.max(0, header.getBoundingClientRect().bottom) : 0;
+    var left = clampLeft(openedAt.x - 60);
+    var below = stageBox.bottom + GAP, above = stageBox.top - GAP - height;
+    var buttons = [];
+    // The toolbar's buttons stay in reach too: they are needed right after selecting ports.
+    document.querySelectorAll('.nbf-toolbar .btn').forEach(function (button) {
+      var b = button.getBoundingClientRect();
+      if (b.width) buttons.push(b);
+    });
+    var outside = [below, above].filter(function (top) {
+      return top >= windowTop && top + height <= window.innerHeight;
+    }).map(function (top) {
+      var distance = Math.abs(top + height / 2 - openedAt.y);
+      return { left: left, top: top, count: covered(buttons, left, top), distance: distance };
+    });
+    if (outside.length) {
+      return outside.sort(function (a, b) { return a.count - b.count || a.distance - b.distance; })[0];
+    }
+
+    var ports = portBoxes(stage, stageBox, port), own = [port.getBoundingClientRect()];
+    var first = Math.max(windowTop, above), last = Math.min(window.innerHeight - height, below);
+    var best = null, STEP = 16;
+    for (var top = first; top <= last; top += STEP) {
+      for (var x = stageBox.left; x <= stageBox.right - width; x += STEP) {
+        if (covered(own, x, top)) continue;
+        var count = covered(ports, x, top);
+        // Between equal places, the one nearest to the pointer.
+        var distance = Math.hypot(Math.max(x - openedAt.x, 0, openedAt.x - x - width),
+          Math.max(top - openedAt.y, 0, openedAt.y - top - height));
+        if (!best || count < best.count || (count === best.count && distance < best.distance)) {
+          best = { left: x, top: top, count: count, distance: distance };
+        }
+      }
+    }
+    return best || { left: left, top: below };  // a very small window: scroll down to the card
+  }
+
+  // True when the pointer moves from the port towards its card, to use the card's buttons.
+  function towardsCard(event) {
+    var b = active.closest('.nbf-stage').querySelector('.nbf-hovercard').getBoundingClientRect();
+    var toX = Math.max(b.left, Math.min(openedAt.x, b.right)) - openedAt.x;
+    var toY = Math.max(b.top, Math.min(openedAt.y, b.bottom)) - openedAt.y;
+    var dx = event.clientX - openedAt.x, dy = event.clientY - openedAt.y;
+    // Within about 45 degrees of the straight line to the card.
+    return dx * toX + dy * toY > 0.7 * Math.hypot(dx, dy) * Math.hypot(toX, toY);
+  }
+
+  function hideSoon() {
+    clearTimeout(hideTimer);
+    hideTimer = setTimeout(function () { if (!pinned) hideAll(); }, HIDE_DELAY);
+  }
+
+  // Hovering shows a port's card at once. On the way to an open card, the ports in between
+  // only take over when the pointer rests on them.
+  function hover(port, event) {
+    clearTimeout(switchTimer);
+    if (active && active !== port && towardsCard(event)) {
+      switchTimer = setTimeout(function () { show(port, false, event); }, SWITCH_DELAY);
+    } else show(port, false, event);
   }
 
   function show(port, pin, event) {
@@ -129,7 +223,10 @@
     var stage = port.closest('.nbf-stage');
     var box = stage.querySelector('.nbf-hovercard');
     if (!card || !box) return;
+    clearTimeout(hideTimer);
+    clearTimeout(switchTimer);
     if (active !== port) {
+      if (active && active.closest('.nbf-stage') !== stage) hideAll();  // the card of another faceplate
       if (active) active.classList.remove('nbf-active');
       port.classList.add('nbf-active');
       active = port;
@@ -138,14 +235,13 @@
     }
     updateConnect(box, card);
     box.classList.remove('d-none');
-    // Just below the mouse pointer (below the port when opened from the keyboard),
-    // kept inside the faceplate's width.
-    var stageBox = stage.getBoundingClientRect(), portBox = port.getBoundingClientRect();
-    var x = event && event.clientX ? event.clientX : portBox.left + portBox.width / 2;
-    var y = event && event.clientY ? event.clientY + 14 : portBox.bottom + 6;
-    var left = Math.max(0, Math.min(x - stageBox.left - 16, stageBox.width - box.offsetWidth));
-    box.style.left = left + 'px';
-    box.style.top = (y - stageBox.top) + 'px';
+    var portBox = port.getBoundingClientRect();
+    openedAt = event && event.clientX ? { x: event.clientX, y: event.clientY }
+      : { x: portBox.left + portBox.width / 2, y: portBox.top + portBox.height / 2 };  // opened from the keyboard
+    var stageBox = stage.getBoundingClientRect();
+    var place = placeCard(stage, stageBox, port, box.offsetWidth, box.offsetHeight);
+    box.style.left = (place.left - stageBox.left) + 'px';
+    box.style.top = (place.top - stageBox.top) + 'px';
     if (pin) pinned = port;
   }
 
@@ -204,7 +300,8 @@
 
   document.querySelectorAll('.nbf-port').forEach(function (port) {
     // pointerenter fires once per port (mouseenter on SVG can lag behind fast moves in some browsers).
-    port.addEventListener('pointerenter', function (e) { if (!pinned && e.pointerType !== 'touch') show(port, false, e); });
+    port.addEventListener('pointerenter', function (e) { if (!pinned && e.pointerType !== 'touch') hover(port, e); });
+    port.addEventListener('pointerleave', function () { clearTimeout(switchTimer); });
     port.addEventListener('click', function (e) {
       e.stopPropagation();
       if (cable && (pickMode || e.ctrlKey || e.metaKey)) { togglePick(port); return; }
@@ -215,7 +312,11 @@
     });
   });
   document.querySelectorAll('.nbf-stage').forEach(function (stage) {
-    stage.addEventListener('mouseleave', function () { if (!pinned) hideAll(); });
+    // The card is part of the stage but sits just outside the faceplate, so leaving hides it after a moment.
+    stage.addEventListener('mouseleave', hideSoon);
+    stage.addEventListener('mouseenter', function () {
+      if (active && stage.contains(active)) clearTimeout(hideTimer);
+    });
   });
   document.addEventListener('click', function (e) {
     if (justPanned) { justPanned = false; return; }
