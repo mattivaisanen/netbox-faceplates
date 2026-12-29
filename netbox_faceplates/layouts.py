@@ -7,6 +7,7 @@ Which layout applies, first match wins:
 2. its device type's layout for that face;
 3. an auto layout with default settings.
 """
+import re
 from dataclasses import dataclass, field
 
 from django.db.models import Q
@@ -17,6 +18,9 @@ from .choices import FaceChoices, LabelPerChoices, ModeChoices, PortKindChoices
 from .connectors import EAR_WIDTH, FACE_WIDTH, SHAPES
 from .models import FaceplateLayout
 from .settings import get_setting
+
+# A port name that starts with its stack member: "Gi2/0/1" is "Gi", 2, "/0/1".
+MEMBER_NAME = re.compile(r'(?P<prefix>[^\d/]*)(?P<member>[0-9]+)(?P<rest>/.+)')
 
 
 @dataclass
@@ -99,7 +103,7 @@ def build_face(face, device=None, device_type=None, layout=None, user=None, deta
                   mirror_rows=layout.mirror_rows if layout is not None else True)
     if layout is not None and layout.mode == ModeChoices.MANUAL:
         result.picture = picture_of(layout, device_type, face)
-        _place_manual(result, items, layout)
+        _place_manual(result, items, layout, device)
     else:
         positions, blank_positions = {}, []
         rects = autolayout.auto_layout(items, settings_of(layout), device_type.u_height, blanks=result.blanks,
@@ -205,9 +209,37 @@ def picture_of(layout, device_type, face):
     return image or None
 
 
-def _place_manual(result, items, layout):
+def _match_stack_member(items, spots, device):
+    """
+    Lets a virtual chassis member use a layout drawn with another member's port
+    names: "Gi2/0/1" on the member at position 2 takes the place of "Gi1/0/1".
+
+    Only for ports without a place of their own, and only when the first number
+    of the name is the member's position. Devices outside a virtual chassis keep
+    matching by exact name.
+    """
+    if device is None or device.virtual_chassis_id is None or device.vc_position is None:
+        return
+    taken = {(item.kind, item.layout_name) for item in items}
+    # The free places by name without the member number: (kind, "Gi", "/0/1") -> their names.
+    free = {}
+    for kind, name in spots:
+        match = MEMBER_NAME.match(name)
+        if match and (kind, name) not in taken:
+            free.setdefault((kind, match['prefix'], match['rest']), []).append(name)
+    for item in items:
+        match = MEMBER_NAME.match(item.name)
+        if not match or (item.kind, item.layout_name) in spots or int(match['member']) != device.vc_position:
+            continue
+        names = free.get((item.kind, match['prefix'], match['rest']), ())
+        if len(names) == 1:  # with several, it is unclear which one is meant
+            item.key = names[0]
+
+
+def _place_manual(result, items, layout, device=None):
     """Positions from the layout's placements. Ports of a module sit inside their placed bay."""
     spots = {(p.kind, p.name): p for p in layout.placements.all()}
+    _match_stack_member(items, spots, device)
 
     def rect_of(item):
         spot = spots.get((item.kind, item.layout_name))

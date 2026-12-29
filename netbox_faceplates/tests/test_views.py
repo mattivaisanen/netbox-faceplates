@@ -2,10 +2,20 @@
 from django.test import override_settings
 from django.urls import reverse
 
-from dcim.models import Device, DeviceRole, DeviceType, FrontPortTemplate, Manufacturer, Rack, Site
+from dcim.models import (
+    Device,
+    DeviceRole,
+    DeviceType,
+    FrontPortTemplate,
+    Interface,
+    Manufacturer,
+    Rack,
+    Site,
+    VirtualChassis,
+)
 from utilities.testing import TestCase
 
-from netbox_faceplates import theme_colors
+from netbox_faceplates import layouts, theme_colors
 from netbox_faceplates.layout_templates import apply_template, copy_layout
 from netbox_faceplates.models import FaceplateLayout, PortPlacement
 
@@ -71,3 +81,29 @@ class FaceplatePagesTest(TestCase):
         layout = apply_template(template, other, self.user)
         self.assertEqual(layout.device_type, other)
         self.assertEqual(list(layout.placements.values_list('name', flat=True)), ['P1'])
+
+    def test_stack_member_uses_the_layout_of_member_1(self):
+        maker = self.device.device_type.manufacturer
+        switch = DeviceType.objects.create(manufacturer=maker, model='Switch', slug='switch')
+        layout = FaceplateLayout.objects.create(device_type=switch, face='front', mode='manual')
+        for i in (1, 2):
+            PortPlacement.objects.create(
+                layout=layout, kind='interface', name=f'Eth1/0/{i}', x=i / 10, y=0.1, width=0.05, height=0.2,
+            )
+        stack = VirtualChassis.objects.create(name='Stack 1')
+
+        def placed(name, **stacking):
+            device = Device.objects.create(
+                name=name, device_type=switch, role=self.device.role, site=self.device.site, **stacking,
+            )
+            for i in (1, 2):
+                Interface.objects.create(device=device, name=f'Eth2/0/{i}', type='1000base-t')
+            face = layouts.build_face('front', device=device, user=self.user)
+            self.assertEqual(len(face.placed) + len(face.unplaced) + len(face.hidden), 2)
+            return {item.name: round(rect.x / layouts.FACE_WIDTH, 3) for item, rect in face.placed}
+
+        self.user.is_superuser = True
+        self.assertEqual(placed('member-2', virtual_chassis=stack, vc_position=2), {'Eth2/0/1': 0.1, 'Eth2/0/2': 0.2})
+        # Exact names only: outside a stack, and when the number is not the member's position.
+        self.assertEqual(placed('alone'), {})
+        self.assertEqual(placed('member-3', virtual_chassis=stack, vc_position=3), {})

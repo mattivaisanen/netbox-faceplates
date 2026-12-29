@@ -170,6 +170,11 @@ size keeps them in place.
 Ports are matched by name, so one layout fits every device of the type. A
 port renamed on one device shows under the faceplate as *not placed*.
 
+In a virtual chassis, one layout also fits every member. When a port has no
+place under its own name and the first number of the name is the member's
+position, that number is ignored: `Ethernet2/0/1` on the member at position 2
+uses the place of `Ethernet1/0/1`.
+
 ## Modules
 
 A module bay is drawn as a plate; with a module installed, the module's

@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+Fixed:
+- Virtual chassis members show their ports on a layout made with another member's port names: `2/0/1` on the member at position 2 uses the place of `1/0/1`. Exact names still come first, and devices outside a virtual chassis are not affected.
+
 ## 0.2.0 (2026-12-22)
 
 New:
